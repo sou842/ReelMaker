@@ -1,0 +1,22 @@
+# allow-list: only the product is tracked
+/*
+!/.gitignore
+!/README.md
+!/requirements.txt
+!/studio/
+!/engine/
+/engine/*
+!/engine/lib.py
+!/engine/cast.py
+!/engine/stickguy.py
+!/engine/scenery.py
+!/assets/
+/assets/*
+!/assets/backgrounds/
+__pycache__/
+*.pyc
+build/
+out/
+*.mp4
+*.wav
+*.mp3
