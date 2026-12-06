@@ -23,6 +23,7 @@ Set the env var `REELMAKER_DATA="${CLAUDE_PLUGIN_DATA}"` on every command so the
 4. `... voice`, then fix everything `check` reports.
 5. `... stills`, then look at `videos/NAME/out/sheet.png` and fix what reads badly (1-2 rounds).
 6. `... video` (run it in the background) -> `videos/NAME/NAME.mp4`.
+   Shortcut once the story is written: `... all` runs voice (if needed), preview and video in one go.
 
 ## Keep the user informed (long steps: first setup, voice, video)
 - Before a long step, say what it is and roughly how long it takes (video: ~1 min per 8 s of video; first voice run also downloads ~340 MB once).

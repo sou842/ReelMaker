@@ -5,6 +5,7 @@
   python studio/make.py STORY.py stills [N t ..]  contact sheet: 3 stills per shot (or shot N at times t..) -> out/sheet.png
   python studio/make.py STORY.py audio            music + sfx + voice -> build/mix.wav
   python studio/make.py STORY.py video [OUT.mp4]  check + audio + full render (~1 min per 8 s of video)
+  python studio/make.py STORY.py all              voice (if needed) + preview + video in one go
   python studio/make.py STORY.py status           what is running / done / failed for this story (percent, time left)
   python studio/make.py STORY.py new              start a new story file from the template
   python studio/make.py ROOT ui                   open the dashboard in the browser for all stories under ROOT
@@ -33,6 +34,29 @@ def voice(st):
         print("shot", i + 1, "%.1fs" % (words[-1]["t"] + words[-1]["d"]))
     json.dump(out, open(os.path.join(st.build, "timing.json"), "w"), indent=1)
     pg.done(note="%d shots" % len(st.shots))
+
+
+def _history(st, job, elapsed, video_len=None):
+    """remember how long jobs took (the dashboard uses it to estimate render time)"""
+    p = os.path.join(st.build, "history.json")
+    try:
+        h = json.load(open(p, encoding="utf-8"))
+    except Exception:
+        h = []
+    h.append(dict(t=int(time.time()), job=job, elapsed=round(elapsed, 1), video_len=round(video_len, 1) if video_len else None))
+    json.dump(h[-30:], open(p, "w", encoding="utf-8"))
+
+
+def write_report(st):
+    """build/report.json: result of the last check (problems, warnings, shot list). Read by the dashboard."""
+    os.makedirs(st.build, exist_ok=True)
+    d = dict(time=time.time(), ok=bool(st.ready and not st.errors), errors=list(st.errors), warnings=list(st.warnings), total=None)
+    if st.ready:
+        d["total"] = round(st.TOTAL, 2)
+        d["shots"] = [dict(line=s.line, start=round(a, 2), len=round(l, 2)) for s, a, l in zip(st.shots, st.STARTS, st.LEN)]
+    else:
+        d["shots"] = [dict(line=s.line) for s in st.shots]
+    json.dump(d, open(os.path.join(st.build, "report.json"), "w", encoding="utf-8"))
 
 
 def _model_ready(tts):
@@ -73,6 +97,7 @@ def voice_edge(st):
 def check(st, record=False):
     if not st.ready and not st.errors:
         st.errors.append("no narration timing yet: run 'voice' first")
+    write_report(st)
     if st.errors:
         print("PROBLEMS (fix these, then run check again):")
         for e in st.errors:
@@ -111,6 +136,12 @@ def stills(st, args):
         sheet.paste(im.resize((tw, th)), ((k % cols) * tw, (k // cols) * th))
     p = os.path.join(out, "sheet.png")
     sheet.save(p)
+    if not args:                                   # sharp per-frame images for the dashboard storyboard
+        for f in os.listdir(out):
+            if f.startswith("f-") and f.endswith(".jpg"):
+                os.remove(os.path.join(out, f))
+        for k, im in enumerate(ims):
+            im.save(os.path.join(out, "f-%02d-%d.jpg" % (k // 3, k % 3)), quality=88)
     pg.done(p)
 
 
@@ -119,13 +150,17 @@ def video(st, outp):
     FF = studio.SX.FF
     from lib import W, H
     os.environ["STUDIO_STORY"] = st.path
+    t_start = time.time()
     pg = Progress(st.build, "video", {"sound mix": .06, "rendering frames": .94})
     pg.update("sound mix", 0, 1, "music + sound effects + voice")
     audio = st.mix()
     n = int(st.TOTAL * 30)
+    part = os.path.splitext(outp)[0] + ".part.mp4"          # write here; replace the real file only when finished
+    if os.path.exists(part):
+        os.remove(part)
     cmd = [FF, "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "%dx%d" % (W, H), "-r", "30", "-i", "-", "-i", audio,
            "-map", "0:v", "-map", "1:a", "-c:v", "libx264", "-preset", "medium", "-crf", "21", "-pix_fmt", "yuv420p",
-           "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", outp]
+           "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", part]
     p = subprocess.Popen(cmd, stdin=subprocess.PIPE)
     with mp.Pool(max(1, mp.cpu_count() - 1)) as pool:
         for i, b in enumerate(pool.imap(studio.worker_frame, range(n), chunksize=4)):
@@ -133,8 +168,12 @@ def video(st, outp):
             pg.update("rendering frames", i + 1, n, "frame %d of %d" % (i + 1, n))
     p.stdin.close()
     if p.wait() != 0:
+        if os.path.exists(part):
+            os.remove(part)
         raise RuntimeError("ffmpeg failed to write the video")
+    os.replace(part, outp)
     pg.done(os.path.abspath(outp))
+    _history(st, "video", time.time() - t_start, st.TOTAL)
 
 
 TEMPLATE = '''from studio import *
@@ -201,7 +240,18 @@ def main():
         print("wrote", path)
         return
     import studio
-    st = studio.Story(path)
+    try:
+        st = studio.Story(path)
+    except BaseException as e:                     # story.py itself is broken (syntax error, bad import...)
+        import traceback
+        traceback.print_exc()
+        build = os.path.join(os.path.dirname(os.path.abspath(path)), "build")
+        os.makedirs(build, exist_ok=True)
+        msg = "story.py could not be loaded: %s: %s" % (type(e).__name__, e)
+        json.dump(dict(time=time.time(), ok=False, errors=[msg], warnings=[], total=None, shots=[]),
+                  open(os.path.join(build, "report.json"), "w", encoding="utf-8"))
+        Progress(build, cmd, {"x": 1}).failed(msg)
+        sys.exit(1)
     try:
         run(studio, st, path, cmd, args)
     except SystemExit:
@@ -216,11 +266,23 @@ def main():
         sys.exit(1)
 
 
+def run_all(studio, path):
+    """voice (only if needed) -> preview -> video, one after the other; stops at the first failure"""
+    st = studio.Story(path)
+    plan = (["voice"] if not st.ready else []) + ["stills", "video"]
+    names = {"voice": "Voice", "stills": "Preview", "video": "Video"}
+    for i, cmd in enumerate(plan):
+        os.environ["REELMAKER_STEP"] = "%d/%d:%s" % (i + 1, len(plan), names[cmd])
+        run(studio, studio.Story(path), path, cmd, [])
+
+
 def run(studio, st, path, cmd, args):
     if cmd == "voice":
         voice(st)
         st = studio.Story(path)
-        check(st)
+        check(st, record=True)
+    elif cmd == "all":
+        run_all(studio, path)
     elif cmd == "check":
         check(st, record=True)
     elif not check(st, record=True):

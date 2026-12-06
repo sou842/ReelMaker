@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ReelMaker</title>
+<style>
+:root{--bg:#f4f5f7;--panel:#fff;--panel2:#f8f9fb;--ink:#141821;--mute:#667085;--line:#e4e7ec;--acc:#e0452b;--accsoft:#fdeeea;
+--ok:#12a150;--oksoft:#e6f6ec;--warn:#b86e00;--warnsoft:#fef3dc;--bad:#d92d20;--badsoft:#fdecea;--run:#2563eb;--runsoft:#e8effd;
+--shadow:0 1px 2px rgba(16,24,40,.05),0 1px 3px rgba(16,24,40,.07);--r:12px}
+[data-theme=dark]{--bg:#0e1116;--panel:#161a22;--panel2:#1b2029;--ink:#e7eaf0;--mute:#98a2b3;--line:#262c38;--acc:#ff6b4f;--accsoft:#2a1b18;
+--ok:#3ccf7a;--oksoft:#12281b;--warn:#f0a93c;--warnsoft:#2b2210;--bad:#ff6b5e;--badsoft:#2d1614;--run:#6ea0ff;--runsoft:#14213d;--shadow:none}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif;background:var(--bg);color:var(--ink);-webkit-font-smoothing:antialiased}
+.ic{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none;vertical-align:-3px}
+.spin{animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+button{font:inherit;color:inherit}
+code{font:12px ui-monospace,Consolas,monospace;background:var(--panel2);border:1px solid var(--line);padding:1px 6px;border-radius:6px}
+/* top bar */
+.top{height:56px;display:flex;align-items:center;gap:12px;padding:0 20px;background:var(--panel);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:16px;letter-spacing:-.01em}
+.logo{width:28px;height:28px;border-radius:8px;background:var(--acc);color:#fff;display:grid;place-items:center}
+.root{color:var(--mute);font-size:12px;max-width:38vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.spacer{flex:1}
+.btn{display:inline-flex;align-items:center;gap:7px;font-weight:500;padding:7px 13px;border-radius:9px;border:1px solid var(--line);background:var(--panel);cursor:pointer;transition:.12s;text-decoration:none;white-space:nowrap}
+.btn:hover:not(:disabled){border-color:var(--mute);background:var(--panel2)}
+.btn:disabled{opacity:.4;cursor:default}
+.btn.primary{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.primary:hover:not(:disabled){background:var(--acc);filter:brightness(1.08)}
+.btn.danger{color:var(--bad);border-color:var(--bad);background:transparent}
+.btn.sm{padding:5px 10px;font-size:13px}
+.btn.ghost{border-color:transparent;background:transparent;color:var(--mute)}
+.btn.ghost:hover:not(:disabled){color:var(--ink);background:var(--panel2);border-color:transparent}
+.dotc{width:8px;height:8px;border-radius:50%;background:var(--mute);display:inline-block}
+.dotc.ok{background:var(--ok)}.dotc.bad{background:var(--bad)}
+/* layout */
+.app{display:grid;grid-template-columns:330px 1fr;height:calc(100vh - 56px)}
+aside{border-right:1px solid var(--line);background:var(--panel);display:flex;flex-direction:column;min-height:0}
+.search{position:relative;padding:12px 14px 8px}
+.search .ic{position:absolute;left:26px;top:23px;color:var(--mute)}
+.search input{width:100%;padding:8px 10px 8px 34px;border-radius:9px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);font:inherit;outline:none}
+.search input:focus{border-color:var(--acc)}
+.chips{display:flex;gap:6px;padding:0 14px 10px;flex-wrap:wrap}
+.chip{font-size:12px;padding:3px 11px;border-radius:99px;border:1px solid var(--line);color:var(--mute);cursor:pointer;background:transparent}
+.chip.on{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+#list{overflow:auto;flex:1;padding:0 8px 12px}
+.proj{display:flex;gap:12px;padding:9px 10px;border-radius:11px;cursor:pointer;align-items:center;border:1px solid transparent;margin-bottom:2px}
+.proj:hover{background:var(--panel2)}
+.proj.sel{background:var(--accsoft);border-color:var(--acc)}
+.thumb{width:44px;height:78px;border-radius:7px;background:var(--panel2) center/cover no-repeat;border:1px solid var(--line);flex:none;display:grid;place-items:center;color:var(--mute)}
+.pi{min-width:0;flex:1}
+.pn{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:7px}
+.ps{font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mini{height:4px;background:var(--line);border-radius:9px;overflow:hidden;margin-top:6px}.mini i{display:block;height:100%;background:var(--run);transition:width .5s}
+main{overflow:auto;padding:22px 28px 70px}
+.mwrap{max-width:1040px;margin:0 auto}
+/* header */
+.hdr h1{margin:0;font-size:24px;letter-spacing:-.02em;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.badge{font-size:12px;font-weight:600;padding:3px 10px;border-radius:99px;letter-spacing:0}
+.b-ok{background:var(--oksoft);color:var(--ok)}.b-warn{background:var(--warnsoft);color:var(--warn)}.b-bad{background:var(--badsoft);color:var(--bad)}
+.b-run{background:var(--runsoft);color:var(--run)}.b-mute{background:var(--panel2);color:var(--mute);border:1px solid var(--line)}
+.path{color:var(--mute);font-size:13px;display:flex;align-items:center;gap:8px;margin:4px 0 18px;flex-wrap:wrap}
+/* stepper */
+.steps{display:grid;grid-template-columns:repeat(4,1fr);background:var(--panel);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);margin-bottom:14px;overflow:hidden}
+.step{padding:14px 16px;display:flex;gap:12px;align-items:flex-start;border-right:1px solid var(--line)}
+.step:last-child{border-right:0}
+.sc{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;flex:none;border:2px solid var(--line);color:var(--mute);background:var(--panel)}
+.step.done .sc{background:var(--ok);border-color:var(--ok);color:#fff}
+.step.running .sc{border-color:var(--run);color:var(--run)}
+.step.failed .sc{background:var(--bad);border-color:var(--bad);color:#fff}
+.step.stale .sc{border-color:var(--warn);color:var(--warn)}
+.step.blocked{opacity:.5}
+.sl{font-weight:600;line-height:1.2;margin-top:2px}.sh{font-size:12px;color:var(--mute);line-height:1.35;margin-top:2px}
+.step.failed .sh{color:var(--bad)}.step.stale .sh{color:var(--warn)}.step.running .sh{color:var(--run)}
+/* actions + progress */
+.actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+.actions .lbl{color:var(--mute);font-size:12px;margin:0 2px 0 10px}
+.actions .hint{font-size:13px;color:var(--warn);display:flex;gap:6px;align-items:center;margin-left:6px}
+.est{opacity:.8;font-weight:400;font-size:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;box-shadow:var(--shadow)}
+.prog{margin-bottom:14px}
+.pt{display:flex;justify-content:space-between;gap:12px;align-items:center}
+.pt b{display:flex;align-items:center;gap:8px}
+.prog.run .pt b{color:var(--run)}.prog.ok .pt b{color:var(--ok)}.prog.bad .pt b{color:var(--bad)}
+.bar{height:8px;background:var(--panel2);border:1px solid var(--line);border-radius:99px;overflow:hidden;margin:10px 0 6px}
+.bar i{display:block;height:100%;background:var(--run);border-radius:99px;transition:width .5s}
+.prog.ok .bar i{background:var(--ok)}.prog.bad .bar i{background:var(--bad)}
+.pm{color:var(--mute);font-size:12px;display:flex;gap:14px;flex-wrap:wrap}
+.pnote{font-size:13px;margin-top:8px;color:var(--ink);white-space:pre-wrap;word-break:break-word}
+/* tabs */
+.tabs{display:flex;gap:2px;border-bottom:1px solid var(--line);margin:22px 0 16px;overflow-x:auto}
+.tab{padding:9px 14px;border:0;background:none;color:var(--mute);font-weight:500;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px;display:flex;gap:7px;align-items:center;white-space:nowrap}
+.tab:hover{color:var(--ink)}.tab.on{color:var(--ink);border-color:var(--acc)}
+.cnt{font-size:11px;padding:0 7px;border-radius:99px;background:var(--badsoft);color:var(--bad);font-weight:700;line-height:18px}
+.cnt.warn{background:var(--warnsoft);color:var(--warn)}
+/* video */
+.vgrid{display:grid;grid-template-columns:320px 1fr;gap:28px;align-items:start}
+.vgrid.novideo{grid-template-columns:1fr}
+#player video{width:320px;max-width:100%;aspect-ratio:9/16;background:#000;border-radius:16px;box-shadow:0 10px 34px rgba(0,0,0,.28);display:block}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:8px 22px;margin:0 0 18px}
+.facts dt{color:var(--mute)}.facts dd{margin:0;font-weight:500}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.banner{display:flex;gap:10px;align-items:center;padding:10px 14px;border-radius:10px;margin-bottom:14px;font-size:13px}
+.banner.warn{background:var(--warnsoft);color:var(--warn)}.banner.bad{background:var(--badsoft);color:var(--bad)}.banner.ok{background:var(--oksoft);color:var(--ok)}.banner.info{background:var(--runsoft);color:var(--run)}
+.empty{text-align:center;padding:42px 20px;color:var(--mute)}
+.empty b{display:block;color:var(--ink);font-size:16px;margin-bottom:6px}
+.empty .ic{width:34px;height:34px;margin-bottom:10px;opacity:.6}
+/* storyboard */
+.shot{display:grid;grid-template-columns:34px 1fr auto;gap:14px;padding:14px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);margin-bottom:10px;align-items:center;box-shadow:var(--shadow)}
+.shot.bad{border-color:var(--bad)}.shot.warn{border-color:var(--warn)}
+.sn{width:30px;height:30px;border-radius:8px;background:var(--panel2);display:grid;place-items:center;font-weight:700;color:var(--mute)}
+.sline{font-size:15px;line-height:1.45}
+.smeta{color:var(--mute);font-size:12px;margin-top:6px;display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.tag{font-size:11px;font-weight:600;padding:1px 8px;border-radius:99px}
+.tag.bad{background:var(--badsoft);color:var(--bad)}.tag.warn{background:var(--warnsoft);color:var(--warn)}
+.thumbs{display:flex;gap:6px}
+.thumbs img,.thumbs .ph{width:62px;height:110px;object-fit:cover;border-radius:7px;border:1px solid var(--line);background:var(--panel2);display:block}
+.thumbs img{cursor:zoom-in}.thumbs img:hover{border-color:var(--acc)}
+/* problems, code, log */
+.plist{list-style:none;margin:0 0 14px;padding:0;display:grid;gap:8px}
+.plist li{display:flex;gap:10px;padding:10px 14px;border-radius:10px;align-items:flex-start;word-break:break-word}
+.plist li.err{background:var(--badsoft);color:var(--bad)}.plist li.wrn{background:var(--warnsoft);color:var(--warn)}
+.plist li span{color:var(--ink)}
+pre.code,pre.log{margin:0;padding:14px 0;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);font:12.5px/1.6 ui-monospace,Consolas,Menlo,monospace;overflow:auto;max-height:560px;white-space:pre}
+pre.log{padding:14px 16px;white-space:pre-wrap;word-break:break-word;min-height:120px}
+.ln{display:inline-block;width:46px;padding-right:14px;text-align:right;color:var(--mute);user-select:none;opacity:.7}
+.tools{display:flex;gap:8px;margin-bottom:10px;align-items:center;flex-wrap:wrap}
+.tools .mute{color:var(--mute);font-size:12px;flex:1}
+/* modal, toast, lightbox */
+.ov{position:fixed;inset:0;background:rgba(10,12,18,.55);display:grid;place-items:center;z-index:20;padding:20px}
+.modal{background:var(--panel);border-radius:16px;padding:24px;width:520px;max-width:100%;max-height:90vh;overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.modal h3{margin:0 0 6px;font-size:18px}.modal p{margin:0 0 14px;color:var(--mute)}
+.modal label{display:block;font-weight:600;font-size:13px;margin:14px 0 6px}
+.modal input,.modal textarea{width:100%;padding:9px 12px;border-radius:9px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);font:inherit;outline:none}
+.modal input:focus,.modal textarea:focus{border-color:var(--acc)}
+.modal textarea{height:96px;resize:none;font-size:13px}
+.mact{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+.hrow{display:flex;gap:10px;padding:6px 0;border-bottom:1px solid var(--line);align-items:flex-start}
+.hrow:last-child{border:0}.hrow .ic{margin-top:3px}.hrow.ok .ic{color:var(--ok)}.hrow.no .ic{color:var(--bad)}
+.hrow small{display:block;color:var(--mute);word-break:break-all}.hrow em{display:block;color:var(--warn);font-style:normal;font-size:13px}
+#toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:40;display:grid;gap:8px}
+.toast{background:var(--ink);color:var(--panel);padding:10px 16px;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.3);font-weight:500;display:flex;gap:8px;align-items:center}
+.toast.bad{background:var(--bad);color:#fff}
+.lb{position:fixed;inset:0;background:rgba(0,0,0,.86);z-index:30;display:grid;place-items:center;cursor:zoom-out}
+.lb img{max-height:92vh;max-width:92vw;border-radius:10px}
+.lb span{position:absolute;bottom:18px;color:#ddd;font-size:13px}
+@media(max-width:600px){.top{padding:0 12px;gap:8px}.bt{display:none}.btn.primary .bt{display:inline}#health{padding:5px 8px}}
+@media(max-width:900px){.app{grid-template-columns:1fr;height:auto}aside{max-height:320px;border-right:0;border-bottom:1px solid var(--line)}
+.steps{grid-template-columns:1fr 1fr}.step:nth-child(2){border-right:0}.step:nth-child(-n+2){border-bottom:1px solid var(--line)}
+.vgrid{grid-template-columns:1fr}.shot{grid-template-columns:34px 1fr}.thumbs{grid-column:1/-1}main{padding:16px}.root{display:none}}
+</style></head>
+<body>
+<svg width="0" height="0" style="position:absolute"><defs>
+<symbol id="i-check" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><polygon points="7 4 20 12 7 20 7 4"/></symbol>
+<symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.5" y2="16.5"/></symbol>
+<symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></symbol>
+<symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+<symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12"/><polyline points="7 10 12 15 17 10"/><path d="M5 21h14"/></symbol>
+<symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2 20h20z"/><line x1="12" y1="10" x2="12" y2="14"/><line x1="12" y1="17" x2="12" y2="17.01"/></symbol>
+<symbol id="i-film" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="7" y1="4" x2="7" y2="20"/><line x1="17" y1="4" x2="17" y2="20"/><line x1="3" y1="12" x2="21" y2="12"/></symbol>
+<symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><line x1="12" y1="18" x2="12" y2="22"/></symbol>
+<symbol id="i-shield" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polyline points="8 12 11 15 16 9"/></symbol>
+<symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 17l-5-5-9 8"/></symbol>
+<symbol id="i-doc" viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><polyline points="14 3 14 8 19 8"/></symbol>
+<symbol id="i-log" viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></symbol>
+<symbol id="i-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 15.5-6.2L21 8"/><polyline points="21 3 21 8 16 8"/><path d="M21 12a9 9 0 0 1-15.5 6.2L3 16"/><polyline points="3 21 3 16 8 16"/></symbol>
+<symbol id="i-spin" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-6.2-8.6"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z"/></symbol>
+<symbol id="i-pulse" viewBox="0 0 24 24"><polyline points="3 12 7 12 10 4 14 20 17 12 21 12"/></symbol>
+</defs></svg>
+
+<header class="top">
+  <div class="brand"><span class="logo"><svg class="ic"><use href="#i-play"/></svg></span><span class="bt">ReelMaker</span></div>
+  <div class="root" id="root"></div>
+  <div class="spacer"></div>
+  <button class="btn sm" id="health" data-act="health"><span class="dotc"></span> System</button>
+  <button class="btn sm ghost" data-act="theme" title="Dark / light"><svg class="ic"><use href="#i-moon"/></svg></button>
+  <button class="btn primary" data-act="new"><svg class="ic"><use href="#i-plus"/></svg><span class="bt"> New video</span></button>
+</header>
+<div class="app">
+  <aside>
+    <div class="search"><svg class="ic"><use href="#i-search"/></svg><input id="q" placeholder="Search videos   ( / )" autocomplete="off"></div>
+    <div class="chips" id="chips"></div>
+    <div id="list"></div>
+  </aside>
+  <main id="main"></main>
+</div>
+<div id="modal"></div><div id="lightbox"></div><div id="toast"></div>
+
+<script>
+const $=s=>document.querySelector(s), enc=encodeURIComponent;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const I=(n,c='')=>`<svg class="ic ${c}"><use href="#i-${n}"/></svg>`;
+const setHTML=(el,h)=>{if(el._h!==h){el._h=h;el.innerHTML=h}};
+const dur=s=>{s=Math.round(s);return s<60?s+' s':Math.floor(s/60)+' min '+String(s%60).padStart(2,'0')+' s'};
+const mmss=s=>{s=Math.round(s);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+const size=b=>b>1e6?(b/1e6).toFixed(1)+' MB':Math.round(b/1e3)+' KB';
+const ago=t=>{if(!t)return'';const s=Date.now()/1000-t;return s<45?'just now':s<3600?Math.round(s/60)+' min ago':s<86400?Math.round(s/3600)+' h ago':Math.round(s/86400)+' d ago'};
+const cap=s=>s?s[0].toUpperCase()+s.slice(1):'';
+const JOB={voice:'Voice',check:'Check',stills:'Preview',video:'Video',all:'Everything'};
+const STEPICON={voice:'mic',check:'shield',preview:'image',video:'film'};
+const TABS=[['video','Video','film'],['storyboard','Storyboard','image'],['problems','Problems','alert'],['story','Story file','doc'],['log','Log','log']];
+const S={projects:[],sel:null,d:null,tab:null,tabUser:false,filter:'all',q:'',root:'',health:null,shell:null,lb:null};
+
+async function api(url,post){const r=await fetch(url,post?{method:'POST'}:undefined);return r.json()}
+function toast(msg,bad){const t=document.createElement('div');t.className='toast'+(bad?' bad':'');t.innerHTML=(bad?I('alert'):I('check'))+esc(msg);$('#toast').appendChild(t);setTimeout(()=>t.remove(),bad?6000:3200)}
+async function copy(text,msg){try{await navigator.clipboard.writeText(text);toast(msg||'Copied')}catch(e){toast('Could not copy',true)}}
+
+/* ---------- derived state ---------- */
+function badge(p){
+  if(p.running)return['run','Running'];
+  if(p.steps.some(s=>s.state==='failed'))return['bad','Needs attention'];
+  if(p.steps[3].state==='done')return['ok','Video ready'];
+  if(p.steps[3].state==='stale')return['warn','Video outdated'];
+  if(p.steps.every(s=>s.state==='todo'||s.state==='blocked'))return['mute','New'];
+  return['mute','In progress'];
+}
+function sub(p){
+  const s=p.status;
+  if(p.running&&s)return`${JOB[s.job]||s.job} · ${Math.floor(s.pct||0)}%`+(s.eta?` · ~${dur(s.eta)} left`:'');
+  const bad=p.steps.find(x=>x.state==='failed');if(bad)return`${bad.label}: ${bad.hint}`;
+  const v=p.steps[3];
+  if(v.state==='done')return`Video ready`+(p.total?` · ${dur(p.total)}`:'')+` · ${ago(p.video_m)}`;
+  if(v.state==='stale')return'Video outdated · story edited';
+  const n=p.steps.find(x=>x.id===p.next);return n?`Next: ${n.label}`:'New'
+}
+const groupOf=p=>{const b=badge(p)[0];return b==='run'?'run':b==='bad'||b==='warn'?'attn':b==='ok'?'done':'other'};
+
+/* ---------- sidebar ---------- */
+function renderChips(){
+  const c={all:S.projects.length,run:0,attn:0,done:0};S.projects.forEach(p=>{const g=groupOf(p);if(c[g]!==undefined)c[g]++});
+  setHTML($('#chips'),[['all','All'],['run','Running'],['attn','Needs attention'],['done','Done']].map(([k,l])=>`<button class="chip ${S.filter===k?'on':''}" data-act="filter" data-f="${k}">${l} ${c[k]}</button>`).join(''));
+}
+function renderList(){
+  renderChips();
+  const q=S.q.trim().toLowerCase();
+  const items=S.projects.filter(p=>(S.filter==='all'||groupOf(p)===S.filter)&&(!q||p.name.toLowerCase().includes(q)));
+  setHTML($('#list'),items.map(p=>{
+    const th=p.frames[0]?`style="background-image:url('/file?f=frame&n=${p.frames[0]}&p=${enc(p.id)}&t=${p.frames_m}')"`:'';
+    const [bc]=badge(p);
+    return`<div class="proj ${p.id===S.sel?'sel':''}" data-act="sel" data-id="${esc(p.id)}">
+      <div class="thumb" ${th}>${p.frames[0]?'':I('film')}</div>
+      <div class="pi"><div class="pn">${esc(p.name)}${bc==='run'?I('spin','spin'):bc==='bad'?'<span class="dotc bad"></span>':bc==='ok'?'<span class="dotc ok"></span>':''}</div>
+      <div class="ps">${esc(sub(p))}</div>${p.running&&p.status?`<div class="mini"><i style="width:${p.status.pct||0}%"></i></div>`:''}</div></div>`}).join('')
+    ||`<div class="empty" style="padding:30px 10px">${S.projects.length?'No videos match.':'No videos yet.'}</div>`);
+}
+
+/* ---------- main: pieces ---------- */
+function hdrHTML(d){const[c,l]=badge(d);
+  return`<div class="hdr"><h1>${esc(d.name)} <span class="badge b-${c}">${l}</span></h1>
+  <div class="path">${I('doc')}<span>${esc(d.id)}</span><button class="btn ghost sm" data-act="open" data-what="folder">${I('folder')} Open folder</button></div></div>`}
+
+function stepperHTML(d){
+  return`<div class="steps">${d.steps.map((s,i)=>{
+    const ic=s.state==='done'?I('check'):s.state==='running'?I('spin','spin'):s.state==='failed'?I('x'):s.state==='stale'?I('refresh'):I(STEPICON[s.id]);
+    return`<div class="step ${s.state}"><div class="sc">${ic}</div><div><div class="sl">${i+1}. ${s.label}</div><div class="sh">${esc(s.hint||'')}</div></div></div>`}).join('')}</div>`}
+
+function actionsHTML(d){
+  if(d.running)return`<div class="actions"><button class="btn danger" data-act="stop">${I('stop')} Stop</button><span class="lbl">Running… you can leave this page open or close it; the job keeps going.</span></div>`;
+  const voiced=d.steps[0].state!=='todo', fresh=d.steps[3].state==='done';
+  const one=(cmd,l)=>`<button class="btn sm" data-act="run" data-cmd="${cmd}" ${cmd!=='voice'&&!voiced?'disabled':''}>${l}</button>`;
+  const chk=d.steps[1];
+  return`<div class="actions"><button class="btn primary" data-act="run" data-cmd="all">${I('play')} ${fresh?'Make video again':'Make video'}${d.est_video?` <span class="est">~${dur(d.est_video)}</span>`:''}</button>
+   <span class="lbl">or one step:</span>${one('voice','Voice')}${one('check','Check')}${one('stills','Preview')}${one('video','Video')}
+   ${chk.state==='failed'?`<span class="hint">${I('alert')} Fix the problems first <button class="btn ghost sm" data-act="tab" data-t="problems">Show</button></span>`:''}</div>`}
+
+function progHTML(d){
+  const s=d.status;if(!s)return'';
+  const st=s.stale?'failed':s.state, nm=JOB[s.job]||s.job;
+  const chain=s.step_n>1?`Step ${s.step_i} of ${s.step_n} · `:'';
+  if(st==='running'){
+    return`<div class="card prog run"><div class="pt"><b>${I('spin','spin')} ${esc(cap(s.phase||'working'))}</b><span>${Math.floor(s.pct||0)}%</span></div>
+    <div class="bar"><i style="width:${s.pct||0}%"></i></div>
+    <div class="pm"><span>${chain}${esc(nm)}${s.note?' · '+esc(s.note):''}</span>${s.eta?`<span>About ${dur(s.eta)} left in this step</span>`:''}<span>${dur(s.elapsed||0)} elapsed</span></div></div>`}
+  if(st==='done')return`<div class="card prog ok"><div class="pt"><b>${I('check')} ${esc(nm)} finished</b><span class="pm">took ${dur(s.elapsed||0)} · ${ago(s.updated)}</span></div></div>`;
+  if(st==='stopped')return`<div class="card prog"><div class="pt"><b>${I('stop')} ${esc(nm)} stopped</b><span class="pm">${ago(s.updated)}</span></div>
+   <div class="pm" style="margin-top:6px">You stopped this job. Your earlier video (if any) is untouched. Press <b>&nbsp;Make video&nbsp;</b> to run it again.</div></div>`;
+  const msg=s.stale?`This job stopped without finishing (no update for ${dur(s.age)}). It may have crashed or been closed. Run it again.`:(s.note||'');
+  return`<div class="card prog bad"><div class="pt"><b>${I('x')} ${esc(nm)} ${s.stale?'stopped':'failed'}</b><span class="pm">${ago(s.updated)}</span></div>
+   ${msg?`<div class="pnote">${esc(msg.length>600?msg.slice(0,600)+'…':msg)}</div>`:''}
+   <div class="row" style="margin-top:10px"><button class="btn sm" data-act="tab" data-t="log">${I('log')} Show log</button><button class="btn sm" data-act="copyfail">${I('copy')} Copy for Claude</button></div></div>`}
+
+function tabsHTML(d){
+  const ne=d.errors, nw=d.warnings;
+  return TABS.map(([k,l,ic])=>`<button class="tab ${S.tab===k?'on':''}" data-act="tab" data-t="${k}">${I(ic)} ${l}${k==='problems'&&ne?`<span class="cnt">${ne}</span>`:k==='problems'&&nw?`<span class="cnt warn">${nw}</span>`:''}</button>`).join('')}
+
+/* ---------- panes ---------- */
+function renderVideo(d){
+  const pl=$('#player'), key=d.id+'|'+d.video_m;
+  $('#vgrid').classList.toggle('novideo',!d.video);pl.hidden=!d.video;
+  if(d.video){
+    if(pl._k!==key){pl._k=key;const po=d.frames[0]?` poster="/file?f=frame&n=${d.frames[0]}&p=${enc(d.id)}&t=${d.frames_m}"`:'';
+      pl.innerHTML=`<video controls playsinline preload="metadata"${po} src="/file?f=video&p=${enc(d.id)}&t=${d.video_m}"></video>`}
+    const stale=d.steps[3].state==='stale';
+    setHTML($('#vinfo'),`${stale?`<div class="banner warn">${I('refresh')} The story was edited after this video was made. Press <b>&nbsp;Make video again&nbsp;</b> to update it.</div>`:''}
+      <dl class="facts"><dt>Length</dt><dd>${d.total?mmss(d.total)+' ('+dur(d.total)+')':'—'}</dd><dt>Size</dt><dd>${size(d.video_size)}</dd>
+      <dt>Format</dt><dd>720 × 1280 · 30 fps · MP4</dd><dt>Made</dt><dd>${ago(d.video_m)}</dd><dt>File</dt><dd>${esc(d.id.replace(/story\.py$/,d.name+'.mp4'))}</dd></dl>
+      <div class="row"><a class="btn primary" href="/file?f=video&dl=1&p=${enc(d.id)}" download>${I('download')} Download</a>
+      <button class="btn" data-act="open" data-what="video">${I('folder')} Show in folder</button>
+      <button class="btn" data-act="copypath">${I('copy')} Copy path</button></div>`);
+  }else{
+    pl._k=null;pl.innerHTML='';
+    const rdy=d.steps[1].state==='done';
+    setHTML($('#vinfo'),`<div class="card empty">${I('film')}<b>No video yet</b>${rdy?`Everything checks out. Press <b>Make video</b>${d.est_video?` (about ${dur(d.est_video)})`:''}.`:
+      d.steps[0].state==='todo'?'Press <b>Make video</b>: it records the voice, checks the story, previews it and renders the video.':'Fix the problems shown in the <b>Problems</b> tab first, then press <b>Make video</b>.'}</div>`);
+  }
+}
+function shotProblems(rep){
+  const m={};if(!rep)return m;
+  const add=(k,l)=>{for(const t of rep[k]){const x=/^shot (\d+)/.exec(t);if(x)(m[x[1]]??={err:[],wrn:[]})[l].push(t.replace(/^shot \d+[^:]*:\s*/,''))}};
+  add('errors','err');add('warnings','wrn');return m}
+function renderBoard(d){
+  const rep=d.report, shots=(rep&&rep.shots)||[];
+  if(!shots.length){setHTML($('#p-storyboard'),`<div class="card empty">${I('image')}<b>No shots yet</b>Press <b>Voice</b> to record the narration; then every shot appears here.</div>`);return}
+  const pm=shotProblems(rep), pad=n=>String(n).padStart(2,'0');
+  const hint=!d.frames.length?`<div class="banner info">${I('image')} Press <b>&nbsp;Preview&nbsp;</b> to see three frames of every shot.</div>`:
+    d.steps[2].state==='stale'?`<div class="banner warn">${I('refresh')} These frames are from before your last edit. Press <b>&nbsp;Preview&nbsp;</b> to refresh them.</div>`:'';
+  setHTML($('#p-storyboard'),hint+shots.map((s,i)=>{
+    const pr=pm[i+1], cls=pr&&pr.err.length?'bad':pr&&pr.wrn.length?'warn':'';
+    const th=[0,1,2].map(k=>{const n=pad(i)+'-'+k;return d.frames.includes(n)?`<img loading="lazy" data-act="lb" data-n="${n}" src="/file?f=frame&n=${n}&p=${enc(d.id)}&t=${d.frames_m}">`:`<div class="ph"></div>`}).join('');
+    return`<div class="shot ${cls}"><div class="sn">${i+1}</div><div><div class="sline">${esc(s.line)}</div>
+      <div class="smeta">${s.len!=null?`<span>${I('clock')} ${mmss(s.start)} – ${mmss(s.start+s.len)}</span><span>${s.len.toFixed(1)} s</span>`:''}
+      ${pr?pr.err.map(t=>`<span class="tag bad" title="${esc(t)}">problem</span>`).join('')+pr.wrn.map(t=>`<span class="tag warn" title="${esc(t)}">warning</span>`).join(''):''}</div></div>
+      <div class="thumbs">${th}</div></div>`}).join(''));
+}
+function problemText(d){
+  const r=d.report,l=[];if(r){r.errors.forEach(e=>l.push('- '+e));r.warnings.forEach(e=>l.push('- (warning) '+e))}
+  if(d.status&&d.status.state==='failed'&&d.status.note&&!l.length)l.push(d.status.note);
+  return`ReelMaker problems in ${d.id}. Please fix them in story.py, then run check again:\n`+l.join('\n')}
+function renderProblems(d){
+  const r=d.report, st=d.status; let h='';
+  if(!r&&!(st&&st.state==='failed')){setHTML($('#p-problems'),`<div class="card empty">${I('shield')}<b>Not checked yet</b>Record the voice, then press <b>Check</b>.</div>`);return}
+  const ne=r?r.errors.length:0, nw=r?r.warnings.length:0;
+  if(r&&r.ok)h+=`<div class="banner ok">${I('check')} The check passed. The story is valid${r.total?` (${dur(r.total)} long)`:''}.</div>`;
+  if(r&&d.steps[1].state==='stale')h+=`<div class="banner warn">${I('refresh')} The story was edited after this check. Press <b>&nbsp;Check&nbsp;</b> again.</div>`;
+  if(ne)h+=`<ul class="plist">${r.errors.map(e=>`<li class="err">${I('x')}<span>${esc(e)}</span></li>`).join('')}</ul>`;
+  if(nw)h+=`<ul class="plist">${r.warnings.map(e=>`<li class="wrn">${I('alert')}<span>${esc(e)}</span></li>`).join('')}</ul>`;
+  if(!ne&&st&&st.state==='failed'&&st.note)h+=`<div class="card"><b>The last run failed</b><div class="pnote">${esc(st.note)}</div></div>`;
+  if(ne||nw||(st&&st.state==='failed'))h+=`<div class="row"><button class="btn" data-act="copyprob">${I('copy')} Copy for Claude</button></div>`;
+  setHTML($('#p-problems'),h||`<div class="banner ok">${I('check')} Nothing to fix.</div>`)}
+function renderStory(d){
+  const lines=d.story.split('\n');
+  setHTML($('#p-story'),`<div class="tools"><span class="mute">${esc(d.id)} · ${lines.length} lines · edit it in your editor or ask Claude, then press Check</span>
+    <button class="btn sm" data-act="copystory">${I('copy')} Copy</button><button class="btn sm" data-act="open" data-what="folder">${I('folder')} Open folder</button></div>
+    <pre class="code">${lines.map((l,i)=>`<span class="ln">${i+1}</span>${esc(l)}`).join('\n')}</pre>`)}
+function renderLog(d){
+  const p=$('#p-log');if(!p._built){p._built=1;p.innerHTML=`<div class="tools"><span class="mute">Output of the last job</span><button class="btn sm" data-act="copylog">${I('copy')} Copy</button></div><pre class="log" id="logpre"></pre>`}
+  const pre=$('#logpre'),txt=d.log||'Nothing has run from the dashboard yet.';
+  if(pre.textContent!==txt){const near=pre.scrollHeight-pre.scrollTop-pre.clientHeight<40;pre.textContent=txt;if(near)pre.scrollTop=pre.scrollHeight}}
+
+/* ---------- main ---------- */
+function defaultTab(d){return d.video?'video':d.frames.length?'storyboard':(d.errors||(d.status&&d.status.state==='failed'))?'problems':'storyboard'}
+function renderMain(){
+  const d=S.d,m=$('#main');
+  if(!d){setHTML(m,S.projects.length?`<div class="empty"><b>Loading…</b></div>`:welcomeHTML());S.shell=null;return}
+  if(S.shell!==d.id){S.shell=d.id;m._h=null;m.innerHTML=`<div class="mwrap"><div class="hdr" id="hdr"></div><div id="stepper"></div><div id="actions"></div><div id="prog"></div>
+    <div class="tabs" id="tabs"></div><div id="panes"><div class="pane" id="p-video"><div class="vgrid" id="vgrid"><div id="player"></div><div id="vinfo"></div></div></div>
+    <div class="pane" id="p-storyboard"></div><div class="pane" id="p-problems"></div><div class="pane" id="p-story"></div><div class="pane" id="p-log"></div></div></div>`}
+  if(!S.tabUser)S.tab=defaultTab(d);
+  setHTML($('#hdr'),hdrHTML(d));setHTML($('#stepper'),stepperHTML(d));setHTML($('#actions'),actionsHTML(d));setHTML($('#prog'),progHTML(d));setHTML($('#tabs'),tabsHTML(d));
+  for(const[k]of TABS)$('#p-'+k).hidden=S.tab!==k;
+  ({video:renderVideo,storyboard:renderBoard,problems:renderProblems,story:renderStory,log:renderLog})[S.tab](d);
+  document.title=(d.running&&d.status?`(${Math.floor(d.status.pct||0)}%) `:'')+'ReelMaker · '+d.name;
+}
+function welcomeHTML(){return`<div class="mwrap"><div class="card empty" style="margin-top:40px">${I('film')}<b>Make your first video</b>
+  Press <b>New video</b> to create a story here, or ask Claude: <i>“Make a ReelMaker video about how tea was discovered.”</i><br>It will appear in this list as soon as the story file exists.<br><br>
+  <button class="btn primary" data-act="new">${I('plus')} New video</button></div></div>`}
+
+/* ---------- data ---------- */
+let timer=null;
+async function loadList(){
+  const r=await api('/api/projects');S.projects=r.projects;S.root=r.root;$('#root').textContent=r.root;
+  if(!S.sel&&r.projects.length){const h=new URLSearchParams(location.hash.slice(1));const id=h.get('p');S.sel=r.projects.some(p=>p.id===id)?id:r.projects[0].id;if(h.get('tab')){S.tab=h.get('tab');S.tabUser=true}}
+  if(S.sel&&!r.projects.some(p=>p.id===S.sel)){S.sel=null;S.d=null}
+  renderList()}
+async function loadDetail(){
+  if(!S.sel)return;const id=S.sel;const d=await api('/api/project?p='+enc(id));
+  if(S.sel!==id||d.error)return;S.d=d;renderMain()}
+async function tick(){try{await Promise.all([loadList(),loadDetail()])}catch(e){}
+  clearTimeout(timer);timer=setTimeout(tick,S.projects.some(p=>p.running)?1000:5000)}
+async function loadHealth(){try{S.health=await api('/api/health')}catch(e){return}
+  const b=$('#health'),bad=S.health.items.filter(i=>!i.ok).length;
+  b.innerHTML=`<span class="dotc ${bad?'bad':'ok'}"></span> ${bad?`Setup needed (${bad})`:'System ready'}`}
+function select(id){S.sel=id;S.d=null;S.tabUser=false;S.shell=null;history.replaceState(null,'','#p='+enc(id));renderList();renderMain();loadDetail()}
+
+/* ---------- modals ---------- */
+function modal(html){$('#modal').innerHTML=`<div class="ov" data-act="ovclose"><div class="modal" data-stop="1">${html}</div></div>`}
+function closeModal(){$('#modal').innerHTML=''}
+function healthModal(){
+  const h=S.health;if(!h)return;
+  modal(`<h3>System check</h3><p>${h.ok?'Everything ReelMaker needs is installed.':'Some parts are missing. Fix the red items, then reopen this.'}</p>
+   ${h.items.map(i=>`<div class="hrow ${i.ok?'ok':'no'}">${i.ok?I('check'):I('x')}<div><b>${esc(i.label)}</b><small>${esc(i.detail)}</small>${!i.ok&&i.fix?`<em>${esc(i.fix)}</em>`:''}</div></div>`).join('')}
+   <div class="mact"><button class="btn" data-act="healthre">${I('refresh')} Check again</button><button class="btn primary" data-act="close">Close</button></div>`)}
+function slug(n){return n.toLowerCase().replace(/[^a-z0-9_-]+/g,'-').replace(/^-+|-+$/g,'').slice(0,40)}
+function promptFor(n){const base=(S.root.split(/[\\/]/).filter(Boolean).pop()||'videos');
+  return`Use the ReelMaker skill (studio/GUIDE.md). Write ${base}/${slug(n)||'my-video'}/story.py: a 50-second video about <your topic>. Record the voice, fix every check problem, look at the preview, then make the video.`}
+function newModal(){
+  modal(`<h3>New video</h3><p>Creates a folder with a starter story in <code>${esc(S.root.split(/[\\/]/).filter(Boolean).pop()||'')}</code>. Then write the story yourself or ask Claude.</p>
+   <label for="nname">Name</label><input id="nname" placeholder="e.g. how-tea-was-discovered" autocomplete="off">
+   <label for="nprompt">Prompt for Claude <span style="font-weight:400;color:var(--mute)">(copied when you create)</span></label>
+   <textarea id="nprompt" readonly>${esc(promptFor(''))}</textarea>
+   <div class="mact"><button class="btn" data-act="close">Cancel</button><button class="btn primary" data-act="create">${I('plus')} Create</button></div>`);
+  const i=$('#nname');i.focus();i.addEventListener('input',()=>$('#nprompt').value=promptFor(i.value));
+  i.addEventListener('keydown',e=>{if(e.key==='Enter')ACT.create()})}
+function lightbox(n){const fr=S.d.frames;S.lb={i:fr.indexOf(n)};showLb()}
+function showLb(){const fr=S.d.frames,n=fr[S.lb.i];if(!n){$('#lightbox').innerHTML='';S.lb=null;return}
+  const[a,b]=n.split('-').map(Number),sh=(S.d.report&&S.d.report.shots||[])[a];
+  $('#lightbox').innerHTML=`<div class="lb" data-act="lbclose"><img src="/file?f=frame&n=${n}&p=${enc(S.d.id)}&t=${S.d.frames_m}"><span>Shot ${a+1}${sh&&sh.len!=null?` · ${mmss(sh.start+sh.len*[.2,.5,.85][b])}`:''}  ·  ← → to browse, Esc to close</span></div>`}
+
+/* ---------- actions ---------- */
+const run=async cmd=>{const r=await api(`/api/run?p=${enc(S.sel)}&cmd=${cmd}`,1);if(!r.ok)toast(r.message,true);else{S.tabUser=false;toast(cmd==='all'?'Started: making the video':'Started: '+JOB[cmd])}tick()};
+const ACT={
+  sel:el=>select(el.dataset.id),
+  filter:el=>{S.filter=el.dataset.f;renderList()},
+  tab:el=>{S.tab=el.dataset.t;S.tabUser=true;history.replaceState(null,'','#p='+enc(S.sel)+'&tab='+S.tab);renderMain()},
+  run:el=>run(el.dataset.cmd),
+  stop:async()=>{const r=await api(`/api/stop?p=${enc(S.sel)}`,1);toast(r.ok?'Stopped':r.message,!r.ok);tick()},
+  open:async el=>{const r=await api(`/api/open?p=${enc(S.sel)}&what=${el.dataset.what}`,1);if(!r.ok)toast(r.message,true)},
+  theme:()=>{const t=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=t;localStorage.theme=t},
+  new:newModal,close:closeModal,
+  ovclose:(el,e)=>{if(!e.target.closest('[data-stop]'))closeModal()},
+  health:async()=>{await loadHealth();healthModal()},healthre:async()=>{await loadHealth();healthModal()},
+  create:async()=>{const n=$('#nname').value.trim(),r=await api('/api/new?name='+enc(n),1);if(!r.ok){toast(r.message,true);return}
+    const pr=promptFor(n);closeModal();await loadList();select(r.id);copy(pr,'Created. The prompt for Claude is copied.')},
+  copypath:()=>copy(S.d.video_path||S.d.abs_dir,'Path copied'),
+  copystory:()=>copy(S.d.story,'Story copied'),copylog:()=>copy(S.d.log||'','Log copied'),
+  copyprob:()=>copy(problemText(S.d),'Copied: paste it to Claude'),
+  copyfail:()=>copy(problemText(S.d)+'\n\nLast log:\n'+(S.d.log||'').split('\n').slice(-25).join('\n'),'Copied: paste it to Claude'),
+  lb:el=>lightbox(el.dataset.n),lbclose:()=>{$('#lightbox').innerHTML='';S.lb=null}
+};
+document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el)return;e.preventDefault&&el.tagName!=='A'&&e.preventDefault();ACT[el.dataset.act]?.(el,e)});
+document.addEventListener('keydown',e=>{
+  if(S.lb){if(e.key==='Escape')ACT.lbclose();else if(e.key==='ArrowRight'){S.lb.i=Math.min(S.d.frames.length-1,S.lb.i+1);showLb()}else if(e.key==='ArrowLeft'){S.lb.i=Math.max(0,S.lb.i-1);showLb()}return}
+  if(e.key==='Escape'){closeModal();return}
+  if(e.key==='/'&&!/INPUT|TEXTAREA/.test(document.activeElement.tagName)){e.preventDefault();$('#q').focus()}});
+$('#q').addEventListener('input',e=>{S.q=e.target.value;renderList()});
+const HP=new URLSearchParams(location.hash.slice(1));
+document.documentElement.dataset.theme=HP.get('theme')||localStorage.theme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
+tick();loadHealth().then(()=>{if(HP.get('modal')==='health')ACT.health();if(HP.get('modal')==='new')ACT.new()});
+</script></body></html>

@@ -24,7 +24,15 @@ class Progress:
         self.update(next(iter(self.phases)), 0, 1)
 
     def _write(self, d):
-        d.update(job=self.job, started=self.t0, updated=time.time(), elapsed=round(time.time() - self.t0, 1))
+        step = os.environ.get("REELMAKER_STEP")          # "2/3:Preview" while a chain (make.py STORY all) is running
+        if step:
+            try:
+                frac, label = step.split(":", 1)
+                i, n = frac.split("/")
+                d.update(step_i=int(i), step_n=int(n), step_label=label)
+            except ValueError:
+                pass
+        d.update(job=self.job, pid=os.getpid(), started=self.t0, updated=time.time(), elapsed=round(time.time() - self.t0, 1))
         tmp = self.path + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump(d, f)
@@ -48,6 +56,10 @@ class Progress:
     def done(self, result=None, note=""):
         self._write(dict(state="done", phase="done", pct=100, eta=0, result=result, note=note))
         print("[%s] 100%%  done%s" % (self.job, ("  " + result) if result else ""), flush=True)
+
+    def stopped(self):
+        """the user pressed Stop: not a failure"""
+        self._write(dict(state="stopped", phase="stopped", pct=None, eta=None, note="Stopped by you."))
 
     def failed(self, msg):
         self._write(dict(state="failed", phase="failed", pct=None, eta=None, note=str(msg)[-2000:]))
@@ -81,9 +93,12 @@ def describe(d):
         if d["stale"]:
             return "%s: stopped responding at %s%% (no update for %s). It probably crashed or was closed; run it again." % (
                 d["job"], d["pct"], fmt_secs(d["age"]))
-        return "%s: %s%% (%s%s), running %s, about %s left" % (
+        return "%s%s: %s%% (%s%s), running %s, about %s left" % (
+            ("step %d of %d, " % (d["step_i"], d["step_n"])) if d.get("step_n", 1) > 1 else "", 
             d["job"], int(d["pct"]), d["phase"], (", " + d["note"]) if d.get("note") else "", fmt_secs(d["elapsed"]),
             fmt_secs(d["eta"]) if d.get("eta") else "?")
     if d["state"] == "done":
         return "%s: done in %s%s" % (d["job"], fmt_secs(d["elapsed"]), (" -> " + d["result"]) if d.get("result") else "")
+    if d["state"] == "stopped":
+        return "%s: stopped by you" % d["job"]
     return "%s: FAILED after %s: %s" % (d["job"], fmt_secs(d["elapsed"]), d.get("note", ""))
