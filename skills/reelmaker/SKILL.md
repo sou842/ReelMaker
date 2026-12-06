@@ -12,6 +12,7 @@ Run once (takes a few minutes; downloads Python packages and a ~340 MB offline v
 ```
 python "${CLAUDE_PLUGIN_ROOT}/studio/setup.py" "${CLAUDE_PLUGIN_DATA}"
 ```
+On Mac/Linux the command is often `python3`: if `python` is not found, use `python3` (needs Python 3.10 or newer; check with `python3 --version`). Only this first step uses the system Python; after that always use the `PY` it prints.
 It prints `PYTHON: <path>`. Use that python for every command below (call it PY). If `PY` already exists at `${CLAUDE_PLUGIN_DATA}/venv/Scripts/python.exe` (Windows) or `${CLAUDE_PLUGIN_DATA}/venv/bin/python`, skip setup.
 Set the env var `REELMAKER_DATA="${CLAUDE_PLUGIN_DATA}"` on every command so the voice model is found.
 

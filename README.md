@@ -12,7 +12,7 @@ Then ask Claude: "make a ReelMaker video about how coffee was discovered". The f
 
 ## Use without Claude
 ```
-python studio/setup.py ~/.reelmaker                      # once: venv + packages + voice model (prints the python to use)
+python studio/setup.py ~/.reelmaker                      # once (use python3 on Mac/Linux; needs Python 3.10+): venv + packages + voice model (prints the python to use)
 python studio/make.py videos/coffee/story.py new         # starter story
 python studio/make.py videos/coffee/story.py voice       # narration + word timings + check
 python studio/make.py videos/coffee/story.py stills      # preview sheet -> out/sheet.png

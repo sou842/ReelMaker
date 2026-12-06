@@ -12,6 +12,8 @@ def py_of(d):
 
 
 def main():
+    if sys.version_info < (3, 10):
+        sys.exit("ReelMaker needs Python 3.10 or newer (this is %d.%d). Install a newer Python, then run setup again." % sys.version_info[:2])
     data = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.expanduser("~"), ".reelmaker"))
     os.makedirs(data, exist_ok=True)
     py = py_of(data)
