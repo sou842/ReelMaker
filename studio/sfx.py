@@ -4,7 +4,11 @@ import os, math
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 SR = 44100
-FF = os.path.join(HERE, "..", "tools", "venv", "Lib", "site-packages", "imageio_ffmpeg", "binaries", "ffmpeg-win-x86_64-v9.0.2.exe")
+try:                                  # ffmpeg ships inside the imageio-ffmpeg package on every OS
+    import imageio_ffmpeg
+    FF = imageio_ffmpeg.get_ffmpeg_exe()
+except Exception:
+    FF = "ffmpeg"
 rs = np.random.RandomState(7)
 def tt(d):
     return np.arange(int(d * SR)) / SR

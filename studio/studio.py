@@ -58,7 +58,7 @@ class Clock:
 
 
 # ================================================================ poses
-def _pose(name, x, gy, h, t, arg=None):
+def _pose(name, x, gy, h, t, arg=None, flip=1):
     """-> (pose dict, hands dict|None). Names: idle cheer point_up point thumbsup ears panic brace facepalm shrug wave hold think"""
     hd = None
     if name == "idle":
@@ -78,13 +78,21 @@ def _pose(name, x, gy, h, t, arg=None):
     elif name == "panic":
         P = pose(armL=(100, -20), armR=(100, -20), shake=3)
     elif name == "facepalm":
-        P, hd = pose(), {1: (x + .057 * h, gy - .875 * h)}
+        P, hd = pose(), {1: (x + flip * .057 * h, gy - .875 * h)}
     elif name == "shrug":
         P = pose(armL=(70, -60), armR=(70, -60))
     elif name == "wave":
         P = pose(armR=(150 + 15 * math.sin(t * 10), 25))
     elif name == "think":
-        P, hd = pose(), {1: (x + .06 * h, gy - .74 * h)}
+        P, hd = pose(), {1: (x + flip * .06 * h, gy - .74 * h)}
+    elif name == "drink":                     # hand (with cup, see prop(..., held=)) at the mouth
+        P, hd = pose(), {1: (x + flip * .07 * h, gy - .70 * h)}
+    elif name == "eat":
+        P, hd = pose(), {1: (x + flip * .05 * h, gy - .69 * h - 6 * abs(math.sin(t * 9)))}
+    elif name == "offer":                     # holds something out in front
+        P, hd = pose(), {1: (x + flip * .30 * h, gy - .52 * h)}
+    elif name == "hips":
+        P, hd = pose(), {-1: (x - .13 * h, gy - .45 * h), 1: (x + .13 * h, gy - .45 * h)}
     elif name == "hold":                      # arg = (x, y) world point for the right hand
         P, hd = pose(armL=(20, 20)), {1: tuple(arg(t) if callable(arg) else arg)}
     else:
@@ -92,16 +100,16 @@ def _pose(name, x, gy, h, t, arg=None):
     return P, hd
 
 
-POSES = "idle cheer point_up point thumbsup ears panic brace facepalm shrug wave think hold".split()
+POSES = "idle cheer point_up point thumbsup ears panic brace facepalm shrug wave think drink eat offer hips hold".split()
 
 
 # ================================================================ story building blocks (used by story files)
 class Guy:
     def __init__(self, who, x, moods="smug", poses=(), jumps=(), flip=1, walk=None, soot=None, hat_off=None, look=None,
-                 h=HC, seed=None, run=False, outfit=None):
+                 h=HC, seed=None, run=False, outfit=None, vibrate=None):
         self.who, self.x, self.moods, self.poses, self.jumps = who, x, moods, list(poses), list(jumps)
         self.flip, self.walk, self.soot, self.hat_off, self.look, self.h, self.run = flip, walk, soot, hat_off, look, h, run
-        self.seed, self.outfit = seed, outfit
+        self.seed, self.outfit, self.vibrate = seed, outfit, vibrate
 
     def resolve(self, T, errs, where):
         w = "%s %s" % (where, self.who)
@@ -122,7 +130,8 @@ class Guy:
         self._walk = [(T(a, w), x) for a, x in self.walk] if self.walk else None
         self._soot = T(self.soot, w)
         self._hat = T(self.hat_off, w)
-        self._x_of = self.x
+        v = self.vibrate
+        self._vib = None if v is None else ((T(v[0], w), T(v[1], w)) if isinstance(v, (tuple, list)) else (T(v, w), 1e9))
 
     def draw(self, cv, t, idx):
         x, flip, P, hd, moving = self.x, self.flip, None, None, False
@@ -140,9 +149,12 @@ class Guy:
             for (tm, nm, a) in self._poses:
                 if t >= tm:
                     name, arg = nm, a
-            P, hd = _pose(name, x, GY, self.h, t, arg)
+            P, hd = _pose(name, x, GY, self.h, t, arg, flip)
         P = dict(P)
         P["bob"] = P.get("bob", 0) + sum(FX.jump(t, tj, .5, hj) for tj, hj in self._jumps)
+        if self._vib and self._vib[0] <= t < self._vib[1]:
+            P["shake"] = max(P.get("shake", 0), 6)
+            x += math.sin(t * 90) * 4
         kw = {}
         if self._soot is not None and t >= self._soot:
             kw["soot"] = 1
@@ -415,8 +427,15 @@ class sound(Ev):
 
     def resolve(self, T, where):
         Ev.resolve(self, T, where)
-        if not callable(getattr(SX, self.name, None)):
-            T.errors.append("%s: unknown sound '%s'" % (where, self.name))
+        fn = getattr(SX, self.name, None)
+        if not callable(fn) or self.name.startswith("_") or self.name in _NOT_SOUNDS:
+            T.errors.append("%s: unknown sound '%s' (have: %s)" % (where, self.name, " ".join(sound_names())))
+        else:
+            import inspect
+            try:
+                inspect.signature(fn).bind(**self.args)
+            except TypeError as e:
+                T.errors.append("%s: sound '%s' %s; it takes: %s" % (where, self.name, e, inspect.signature(fn)))
 
     def sounds(self):
         return [(self.t, getattr(SX, self.name)(**self.args), self.gain)]
@@ -469,12 +488,37 @@ class Story:
         self.m = m
         self.shots = m.SHOTS
         self.music = getattr(m, "MUSIC", "pentatonic")
-        self.voice = getattr(m, "VOICE", "en-US-GuyNeural")
-        self.errors = []
+        self.voice_engine = getattr(m, "VOICE_ENGINE", "kokoro")    # kokoro (offline, commercial-safe) | edge (testing only)
+        self.voice = getattr(m, "VOICE", None)
+        self.errors, self.warnings = [], []
         self.ready = False
+        self._paint_backgrounds(getattr(m, "BACKGROUNDS", {}))
         tj = os.path.join(self.build, "timing.json")
         if os.path.exists(tj):
             self._load_timing(json.load(open(tj, encoding="utf-8")))
+
+    def _paint_backgrounds(self, specs):
+        """BACKGROUNDS = {name: paint spec} in a story -> painted once, repainted when the spec changes"""
+        if not specs:
+            return
+        import hashlib
+        import paint as PT
+        d = PT.OUT = os.path.join(self.dir, "backgrounds")
+        os.makedirs(d, exist_ok=True)
+        for name, spec in specs.items():
+            h = hashlib.md5(repr(sorted(spec.items())).encode()).hexdigest()[:10]
+            stamp = os.path.join(d, name + ".spec")
+            if os.path.exists(os.path.join(d, name + ".png")) and os.path.exists(stamp) and open(stamp).read() == h:
+                continue
+            try:
+                if "image" in spec:
+                    PT.from_image(name, spec["image"])
+                else:
+                    PT.paint(name, dict(spec))
+                open(stamp, "w").write(h)
+                print("painted background", name)
+            except Exception as e:
+                self.errors.append("background '%s': %s" % (name, e))
 
     def _load_timing(self, D):
         errs = self.errors
@@ -495,9 +539,9 @@ class Story:
             where = "shot %d" % (i + 1)
             T = Clock(self.WORDS[i], self.LEN[i], errs, where)
             self.clocks.append(T)
-            if s.bg and not os.path.exists(os.path.join(ROOT, "assets", "backgrounds", s.bg + ".png")):
-                errs.append("%s: background '%s' not found in assets/backgrounds" % (where, s.bg))
-            s._fg = s.fg and os.path.exists(os.path.join(ROOT, "assets", "backgrounds", s.bg + "_fg.png"))
+            if s.bg and not self.bg_file(s.bg):
+                errs.append("%s: background '%s' not found (built-in list: python studio/make.py x backgrounds; or paint it via BACKGROUNDS)" % (where, s.bg))
+            s._fg = bool(s.fg and s.bg and self.bg_file(s.bg + "_fg"))
             s._zoom = [(T(a, where + " zoom"), z) for a, z in s.zoom] if isinstance(s.zoom, (list, tuple)) else [(0, s.zoom)]
             s._camx = [(T(a, where + " camx"), x) for a, x in s.camx] if isinstance(s.camx, (list, tuple)) else [(0, s.camx)]
             for g in s.cast:
@@ -511,7 +555,47 @@ class Story:
                 for a in ("y",):
                     if isinstance(e, text) and e.y > 1040:
                         errs.append("%s: text '%s' y=%d is under the captions (keep y < 1040)" % (where, e.s, e.y))
+        self._camera_warnings()
         self.ready = True
+
+    def _camera_warnings(self):
+        """warn when the camera pushes a character's body off screen"""
+        for i, s in enumerate(self.shots):
+            for g in s.cast:
+                bad = []
+                n = int(self.LEN[i] / .25) + 1
+                for k in range(n):
+                    t = k * .25
+                    z = key(s._zoom, t) if len(s._zoom) > 1 else s._zoom[0][1]
+                    cx = key(s._camx, t) if len(s._camx) > 1 else s._camx[0][1]
+                    x = g.x
+                    if g._walk:
+                        (t0, x0), (t1, x1) = g._walk[0], g._walk[-1]
+                        x = lerp(x0, x1, clamp((t - t0) / max(1e-6, t1 - t0)))
+                    sx = (x - cx) * z + W / 2
+                    half = .09 * g.h * z
+                    if sx - half < 0 or sx + half > W:
+                        bad.append(t)
+                if bad:
+                    self.warnings.append("shot %d: %s is cut off screen at %.1f-%.1fs (camx/zoom/x)" % (i + 1, g.who, bad[0], bad[-1]))
+
+    def bg_file(self, name):
+        """story-local backgrounds/NAME.png first, then the built-in assets/backgrounds"""
+        for d in (os.path.join(self.dir, "backgrounds"), os.path.join(ROOT, "assets", "backgrounds")):
+            p = os.path.join(d, name + ".png")
+            if os.path.exists(p):
+                return p
+        return None
+
+    def _preload_bg(self, name):
+        import cast as CA
+        from PIL import Image as _I
+        if name in CA._bg:
+            return
+        p = self.bg_file(name)
+        if p:
+            im = _I.open(p)
+            CA._bg[name] = im.convert("RGBA") if name.endswith("_fg") else im.convert("RGB")
 
     # ------------------------------------------------ picture
     def draw_shot(self, i, cv, t):
@@ -522,6 +606,7 @@ class Story:
         x = key(s._camx, t) if len(s._camx) > 1 else s._camx[0][1]
         cv.cam(x, GY - (1000 - 640) / z, z, shake=shk)
         if s.bg:
+            self._preload_bg(s.bg)
             bg(cv, s.bg)
         for e in evs: e.back(cv, t)
         for k, g in enumerate(s.cast): g.draw(cv, t, k + i * 5)
@@ -531,6 +616,7 @@ class Story:
             FX.lighting(cv, s.amb, lights, NIGHT_TINT if s.night else DAY_TINT)
         for e in evs: e.bright(cv, t)
         if s._fg:
+            self._preload_bg(s.bg + "_fg")
             fg(cv, s.bg, par=1.15)
         for e in evs: e.top(cv, t)
 
@@ -634,3 +720,355 @@ def worker_frame(i):
     if _STORY is None:
         _STORY = Story(os.environ["STUDIO_STORY"])
     return _STORY.frame(i / 30)
+
+
+# ================================================================ sounds list
+_NOT_SOUNDS = {"tt", "add", "env", "lp", "lowpass", "tone", "noise", "hp"}
+
+
+def sound_names():
+    import inspect
+    return sorted(n for n, f in vars(SX).items() if inspect.isfunction(f) and not n.startswith("_") and n not in _NOT_SOUNDS
+                  and f.__module__ == SX.__name__)
+
+
+# ================================================================ motion helper for props / animals
+def _track(T, where, x, y, fly):
+    """fly = [(time, (x, y)), ...] keyframes (arc=height via 3rd item). returns fn(t) -> (x, y)"""
+    if not fly:
+        return lambda t: (x, y)
+    keys = [(T(f[0], where), f[1], f[2] if len(f) > 2 else 0) for f in fly]
+    keys = [(keys[0][0] - 1e-3, (x, y), 0)] + keys if keys[0][1] != (x, y) else keys
+
+    def pos(t):
+        if t <= keys[0][0]:
+            return keys[0][1]
+        for (t0, p0, _), (t1, p1, arc) in zip(keys, keys[1:]):
+            if t < t1:
+                k = clamp((t - t0) / max(1e-6, t1 - t0))
+                return lerp(p0[0], p1[0], k), lerp(p0[1], p1[1], k) - math.sin(math.pi * k) * arc
+        return keys[-1][1]
+    return pos
+
+
+# ================================================================ animals
+ANIMALS = ("goat", "dog", "cat", "chicken", "cow", "horse")
+_ACOL = {"goat": (240, 236, 226), "dog": (196, 140, 84), "cat": (150, 150, 160), "chicken": (250, 250, 245),
+         "cow": (250, 250, 250), "horse": (150, 96, 60)}
+
+
+class animal(Ev):
+    """side-view cartoon animal standing at x on the ground. kind: goat dog cat chicken cow horse.
+    flip=-1 faces left; s = size; walk=[(time, x0), (time, x1)]; dance=time (bouncing from then on, or (t0, t1));
+    jump=[times]; col=(r,g,b); eyes='happy'|'shock'|'dizzy'"""
+    times = ()
+
+    def __init__(self, kind, x, flip=1, s=1.0, walk=None, dance=None, jump=(), col=None, eyes="happy", eyes_at=None, y=None):
+        self.kind, self.x, self.flip, self.s, self.walk, self.dance, self.jumps = kind, x, flip, s, walk, dance, list(jump)
+        self.col, self.eyes, self.eyes_at, self.y = col or _ACOL.get(kind, (220, 220, 220)), eyes, eyes_at, y
+
+    def resolve(self, T, where):
+        if self.kind not in ANIMALS:
+            T.errors.append("%s: unknown animal '%s' (have: %s)" % (where, self.kind, " ".join(ANIMALS)))
+        self._walk = [(T(a, where), x) for a, x in self.walk] if self.walk else None
+        d = self.dance
+        self._dance = None if d is None else ((T(d[0], where), T(d[1], where)) if isinstance(d, (tuple, list)) else (T(d, where), 1e9))
+        self._jumps = [T(j, where) for j in self.jumps]
+        self._eyes = [(T(a, where), e) for a, e in self.eyes_at] if self.eyes_at else [(0, self.eyes)]
+
+    def front(self, cv, t):
+        x, f, moving = self.x, self.flip, False
+        if self._walk:
+            (t0, x0), (t1, x1) = self._walk[0], self._walk[-1]
+            k = clamp((t - t0) / max(1e-6, t1 - t0))
+            x, moving = lerp(x0, x1, k), 0 < k < 1
+            if moving:
+                f = 1 if x1 >= x0 else -1
+        dn = self._dance and self._dance[0] <= t < self._dance[1]
+        gy = self.y if self.y is not None else GY
+        s = self.s * 1.4 * (1.5 if self.kind in ("cow", "horse") else .75 if self.kind in ("cat", "chicken") else 1)
+        lift = sum(FX.jump(t, tj, .45, 70 * s) for tj in self._jumps) + (-abs(math.sin(t * 9 + x)) * 50 * s if dn else 0)
+        y = gy + lift
+        tilt = math.sin(t * 9 + x) * 14 if dn else 0
+        c, ink = self.col, INK
+        if self.kind == "chicken":
+            cv.line([(x - 8 * s, y - 40 * s), (x - 8 * s, y)], 4, (230, 160, 40), wob=0)
+            cv.line([(x + 8 * s, y - 40 * s), (x + 8 * s + (math.sin(t * 14) * 10 if moving or dn else 0), y)], 4, (230, 160, 40), wob=0)
+            cv.ellipse(x, y - 70 * s, 42 * s, 34 * s, fill=c, outline=ink, w=3, wob=0)
+            cv.poly([(x - f * 40 * s, y - 80 * s), (x - f * 66 * s, y - 104 * s), (x - f * 60 * s, y - 70 * s)], fill=c, outline=ink, w=3, wob=0)
+            hx, hy = x + f * 34 * s, y - 112 * s + tilt
+            cv.ellipse(hx, hy, 20 * s, 20 * s, fill=c, outline=ink, w=3, wob=0)
+            cv.poly([(hx + f * 18 * s, hy - 4 * s), (hx + f * 36 * s, hy + 2 * s), (hx + f * 18 * s, hy + 8 * s)], fill=(240, 170, 40), outline=ink, w=2, wob=0)
+            cv.ellipse(hx - f * 2 * s, hy - 22 * s, 8 * s, 8 * s, fill=(220, 50, 50), wob=0)
+            self._eye(cv, hx + f * 6 * s, hy - 4 * s, s, t)
+            return
+        bl, bh = {"goat": (62, 34), "dog": (58, 30), "cat": (50, 24), "cow": (78, 44), "horse": (80, 40)}[self.kind]
+        legl = {"goat": 46, "dog": 38, "cat": 32, "cow": 50, "horse": 72}[self.kind]
+        by = y - (legl + bh * .5) * s
+        for i, dx in enumerate((-bl * .62, -bl * .42, bl * .42, bl * .62)):    # legs
+            sw = math.sin(t * 14 + i * math.pi) * 22 if (moving or dn) else 0
+            col_ = c if i in (1, 2) else tuple(int(v * .85) for v in c)
+            cv.line([(x + f * dx * s, by + bh * .4 * s), (x + f * (dx + sw) * s, y)], 9 * s, ink, wob=0)
+            cv.line([(x + f * dx * s, by + bh * .4 * s), (x + f * (dx + sw) * s, y - 2)], 5.5 * s, col_, wob=0)
+        tw = math.sin(t * (18 if self.kind == "dog" else 4)) * 14
+        if self.kind == "horse":
+            cv.line([(x - f * bl * s, by - 10 * s), (x - f * (bl + 26) * s, by + 40 * s + tw)], 12 * s, (80, 50, 30), wob=0)
+        else:
+            tl = {"goat": 14, "dog": 34, "cat": 46, "cow": 30}[self.kind]
+            cv.line([(x - f * bl * s, by - 6 * s), (x - f * (bl + tl * .6) * s, by - (tl + tw) * s)], 6 * s, ink, wob=0)
+            cv.line([(x - f * bl * s, by - 6 * s), (x - f * (bl + tl * .6) * s, by - (tl + tw) * s)], 3 * s, c, wob=0)
+        cv.ellipse(x, by, bl * s, bh * s, fill=c, outline=ink, w=3.5, wob=0)
+        if self.kind == "cow":
+            for k_ in range(3):
+                cv.ellipse(x + (k_ - 1) * 30 * s, by - (k_ % 2) * 12 * s, 14 * s, 10 * s, fill=INK, wob=0)
+        nk = {"goat": (54, -40), "dog": (54, -34), "cat": (44, -28), "cow": (70, -30), "horse": (72, -62)}[self.kind]
+        hx, hy = x + f * nk[0] * s, by + nk[1] * s + tilt
+        if self.kind == "horse":
+            cv.line([(x + f * 50 * s, by - 10 * s), (hx, hy)], 26 * s, ink, wob=0)
+            cv.line([(x + f * 50 * s, by - 10 * s), (hx, hy)], 20 * s, c, wob=0)
+            cv.line([(x + f * 40 * s, by - 30 * s), (hx - f * 6 * s, hy - 10 * s)], 6 * s, (60, 36, 20), wob=0)
+        hr = {"goat": 24, "dog": 24, "cat": 22, "cow": 28, "horse": 22}[self.kind]
+        cv.ellipse(hx, hy, hr * s, hr * .85 * s, fill=c, outline=ink, w=3, wob=0)
+        sn = {"goat": 18, "dog": 22, "cat": 8, "cow": 20, "horse": 26}[self.kind]
+        if sn > 10:
+            cv.ellipse(hx + f * sn * s, hy + 6 * s, 14 * s, 11 * s, fill=tuple(int(v * .92) for v in c) if self.kind != "cow" else (240, 180, 180), outline=ink, w=2.5, wob=0)
+            cv.dot(hx + f * (sn + 10) * s, hy + 2 * s, 3.5 * s, INK)
+        if self.kind == "goat":
+            cv.line([(hx - f * 6 * s, hy - 18 * s), (hx - f * 22 * s, hy - 42 * s)], 5 * s, (120, 100, 80), wob=0)
+            cv.line([(hx + f * 22 * s, hy + 16 * s), (hx + f * 24 * s, hy + 34 * s)], 5 * s, (200, 196, 186), wob=0)
+        if self.kind == "dog":
+            cv.ellipse(hx - f * 14 * s, hy + 4 * s, 9 * s, 20 * s, fill=tuple(int(v * .7) for v in c), outline=ink, w=2.5, rot_deg=f * 20, wob=0)
+        if self.kind == "cat":
+            for e in (-1, 1):
+                cv.poly([(hx + e * 14 * s, hy - 12 * s), (hx + e * 20 * s, hy - 34 * s), (hx + e * 4 * s, hy - 18 * s)], fill=c, outline=ink, w=2.5, wob=0)
+            for e in (-1, 1):
+                cv.line([(hx + f * 10 * s, hy + 6 * s), (hx + f * 34 * s, hy + (4 + e * 6) * s)], 1.5, INK, wob=0)
+        if self.kind == "cow":
+            for e in (-1, 1):
+                cv.line([(hx + e * 14 * s, hy - 18 * s), (hx + e * 26 * s, hy - 32 * s)], 5 * s, (240, 230, 200), wob=0)
+        self._eye(cv, hx + f * 6 * s, hy - 6 * s, s, t)
+
+    def _eye(self, cv, x, y, s, t):
+        e = self._eyes[0][1]
+        for tt_, ee in self._eyes:
+            if t >= tt_:
+                e = ee
+        if e == "shock":
+            cv.ellipse(x, y, 9 * s, 9 * s, fill=(255, 255, 255), outline=INK, w=2, wob=0)
+            cv.dot(x, y, 3 * s, INK)
+        elif e == "dizzy":
+            for k in range(2):
+                cv.line([(x - 6 * s, y - 6 * s), (x + 6 * s, y + 6 * s)] if k else [(x - 6 * s, y + 6 * s), (x + 6 * s, y - 6 * s)], 2.5, INK, wob=0)
+        else:
+            cv.ellipse(x, y, 4.5 * s, 6 * s, fill=INK, wob=0)
+            cv.dot(x + 1.5 * s, y - 2 * s, 1.5 * s, (255, 255, 255))
+
+
+# ================================================================ props
+PROPS = ("cup", "mug", "bush", "basket", "book", "phone", "moneybag", "coin", "sign", "rock", "box", "bottle", "bowl", "berry",
+         "bomb", "lightbulb", "scroll", "sword", "apple", "letter")
+
+
+def draw_prop(cv, kind, x, y, s=1.0, t=0.0, rot_=0.0, col=None, n=6, label_=None, steam=True):
+    """draw one prop with its BOTTOM-CENTRE at (x, y)"""
+    R = lambda dx, dy: (x + (dx * math.cos(math.radians(rot_)) - dy * math.sin(math.radians(rot_))) * s,
+                        y + (dx * math.sin(math.radians(rot_)) + dy * math.cos(math.radians(rot_))) * s)
+    if kind in ("cup", "mug"):
+        c = col or ((250, 250, 245) if kind == "cup" else (200, 70, 60))
+        if kind == "mug":
+            cv.ellipse(*R(30, -26), 14 * s, 14 * s, fill=None, outline=INK, w=5 * s, wob=0)
+        cv.poly([R(-26, -54), R(26, -54), R(20, 0), R(-20, 0)], fill=c, outline=INK, w=3.5, wob=0)
+        cv.ellipse(*R(0, -53), 24 * s, 6 * s, fill=(96, 56, 30), wob=0)
+        if steam:
+            for i in range(3):
+                ph = (t * .8 + i * .33) % 1
+                px, py = R(-12 + i * 12 + math.sin(t * 3 + i) * 5, -64 - ph * 50)
+                cv.ellipse(px, py, (5 + 6 * ph) * s, (5 + 6 * ph) * s, fill=(235, 235, 235), wob=0)
+    elif kind == "bush":
+        for dx, dy, r in ((-50, -40, 50), (50, -40, 50), (0, -70, 60), (0, -35, 55)):
+            cv.ellipse(*R(dx, dy), r * s, r * .8 * s, fill=col or (60, 130, 56), outline=INK, w=3, wob=0)
+        for i in range(n):
+            cv.ellipse(*R(-60 + (i * 41) % 120, -100 + (i * 29) % 70), 9 * s, 9 * s, fill=(210, 36, 44), outline=INK, w=2, wob=0)
+    elif kind == "basket":
+        cv.poly([R(-50, -46), R(50, -46), R(40, 0), R(-40, 0)], fill=col or (186, 132, 70), outline=INK, w=3.5, wob=0)
+        for k in range(3):
+            cv.line([R(-46 + k * 4, -32 + k * 14), R(46 - k * 4, -32 + k * 14)], 2, (130, 90, 50), wob=0)
+        for i in range(n):
+            cv.ellipse(*R(-36 + i * 72 / max(1, n - 1), -50 - (i % 2) * 8), 9 * s, 9 * s, fill=(210, 36, 44), outline=INK, w=2, wob=0)
+    elif kind == "book":
+        cv.poly([R(-34, -60), R(34, -60), R(34, 0), R(-34, 0)], fill=col or (60, 90, 170), outline=INK, w=3.5, wob=0)
+        cv.line([R(-26, -60), R(-26, 0)], 3, INK, wob=0)
+    elif kind == "phone":
+        cv.poly([R(-20, -76), R(20, -76), R(20, 0), R(-20, 0)], fill=(40, 40, 46), outline=INK, w=3, wob=0)
+        cv.poly([R(-15, -68), R(15, -68), R(15, -8), R(-15, -8)], fill=col or (120, 200, 255), wob=0)
+    elif kind == "moneybag":
+        cv.ellipse(*R(0, -40), 44 * s, 40 * s, fill=col or (200, 170, 90), outline=INK, w=3.5, wob=0)
+        cv.poly([R(-14, -86), R(14, -86), R(8, -74), R(-8, -74)], fill=col or (200, 170, 90), outline=INK, w=3, wob=0)
+        FX.screen_text(cv, "$", *R(0, -38), 40 * s, (60, 120, 40), (200, 170, 90), 0)
+    elif kind == "coin":
+        cv.ellipse(*R(0, -18), 18 * s, 18 * s, fill=col or (250, 200, 50), outline=INK, w=3, wob=0)
+    elif kind == "sign":
+        cv.line([R(0, 0), R(0, -150)], 8 * s, (110, 80, 50), wob=0)
+        cv.poly([R(-80, -210), R(80, -210), R(80, -130), R(-80, -130)], fill=col or (230, 200, 150), outline=INK, w=4, wob=0)
+        if label_:
+            FX.screen_text(cv, label_, *R(0, -170), 26 * s, (40, 30, 20), (230, 200, 150), 0)
+    elif kind == "rock":
+        cv.poly([R(-60, 0), R(-50, -46), R(-6, -66), R(44, -50), R(62, 0)], fill=col or (150, 146, 140), outline=INK, w=4, wob=0)
+    elif kind == "box":
+        cv.poly([R(-50, -90), R(50, -90), R(50, 0), R(-50, 0)], fill=col or (190, 140, 84), outline=INK, w=4, wob=0)
+        cv.line([R(-50, -60), R(50, -60)], 3, (130, 90, 50), wob=0)
+        if label_:
+            FX.screen_text(cv, label_, *R(0, -32), 18 * s, (50, 30, 20), (190, 140, 84), 0)
+    elif kind == "bottle":
+        cv.poly([R(-18, -70), R(18, -70), R(18, 0), R(-18, 0)], fill=col or (80, 160, 90), outline=INK, w=3, wob=0)
+        cv.poly([R(-7, -96), R(7, -96), R(7, -70), R(-7, -70)], fill=col or (80, 160, 90), outline=INK, w=3, wob=0)
+    elif kind == "bowl":
+        cv.poly([R(-50, -36), R(50, -36), R(30, 0), R(-30, 0)], fill=col or (230, 230, 225), outline=INK, w=3.5, wob=0)
+    elif kind in ("berry", "apple"):
+        r = 10 if kind == "berry" else 22
+        cv.ellipse(*R(0, -r), r * s, r * s, fill=col or (210, 36, 44), outline=INK, w=2.5, wob=0)
+        if kind == "apple":
+            cv.line([R(0, -2 * r), R(4, -2 * r - 12)], 3, (90, 60, 30), wob=0)
+    elif kind == "bomb":
+        cv.ellipse(*R(0, -34), 34 * s, 34 * s, fill=col or (40, 40, 46), outline=INK, w=3, wob=0)
+        cv.line([R(18, -62), R(30, -80)], 4, (90, 70, 50), wob=0)
+    elif kind == "lightbulb":
+        cv.ellipse(*R(0, -50), 28 * s, 30 * s, fill=col or (255, 236, 120), outline=INK, w=3, wob=0)
+        cv.poly([R(-14, -22), R(14, -22), R(12, 0), R(-12, 0)], fill=(160, 160, 170), outline=INK, w=3, wob=0)
+    elif kind == "scroll":
+        cv.poly([R(-50, -60), R(50, -60), R(50, 0), R(-50, 0)], fill=col or (240, 220, 170), outline=INK, w=3, wob=0)
+        for e in (-1, 1):
+            cv.ellipse(*R(e * 52, -30), 8 * s, 34 * s, fill=(220, 196, 140), outline=INK, w=3, wob=0)
+    elif kind == "sword":
+        cv.line([R(0, 0), R(0, -120)], 8 * s, INK, wob=0)
+        cv.line([R(0, -24), R(0, -120)], 5 * s, col or (210, 214, 222), wob=0)
+        cv.line([R(-18, -24), R(18, -24)], 7 * s, (150, 110, 50), wob=0)
+    elif kind == "letter":
+        cv.poly([R(-40, -54), R(40, -54), R(40, 0), R(-40, 0)], fill=col or (250, 246, 236), outline=INK, w=3, wob=0)
+        cv.line([R(-40, -54), R(0, -26), R(40, -54)], 2.5, INK, wob=0)
+
+
+class prop(Ev):
+    """an object. kind: cup mug bush basket book phone moneybag coin sign rock box bottle bowl berry bomb lightbulb scroll sword apple letter.
+    (x, y) = bottom-centre. t = appears (pops in), until = disappears. fly=[(time, (x, y), arc_height), ...] moves it (throws, drops).
+    spin = degrees per second while flying. n = berries count (bush/basket). label = text on sign/box. layer back|front"""
+    times = ("t", "until")
+
+    def __init__(self, kind, x, y, t=None, until=None, s=1.0, fly=None, spin=0, rot=0, col=None, n=6, label=None, layer="front", pop_in=True):
+        self.kind, self.x, self.y, self.t, self.until, self.s, self.fly, self.spin, self.rot = kind, x, y, t, until, s, fly, spin, rot
+        self.col, self.n, self.label, self.layer, self.pop_in = col, n, label, layer, pop_in
+
+    def resolve(self, T, where):
+        Ev.resolve(self, T, where)
+        if self.kind not in PROPS:
+            T.errors.append("%s: unknown prop '%s' (have: %s)" % (where, self.kind, " ".join(PROPS)))
+        if self.layer not in ("back", "front"):
+            T.errors.append("%s: prop layer must be back or front" % where)
+        self._pos = _track(T, where, self.x, self.y, self.fly)
+        self._f0 = T(self.fly[0][0], where) if self.fly else None
+
+    def _draw(self, cv, t):
+        if self.t is not None and t < self.t:
+            return
+        if self.until is not None and t >= self.until:
+            return
+        k = pop(t, self.t, .3) if (self.t is not None and self.pop_in) else 1
+        x, y = self._pos(t)
+        r = self.rot + (self.spin * max(0, t - self._f0) if self._f0 is not None else 0)
+        draw_prop(cv, self.kind, x, y, self.s * k, t, r, self.col, self.n, self.label)
+
+    def back(self, cv, t):
+        if self.layer == "back": self._draw(cv, t)
+
+    def front(self, cv, t):
+        if self.layer == "front": self._draw(cv, t)
+
+    def sounds(self):
+        s = [(self.t, SX.pop_(700), .5)] if (self.t is not None and self.pop_in and self.t > .05) else []
+        if self.fly:
+            s.append((self._f0, SX.whoosh(.4, 2000), .45))
+        return s
+
+
+class pile(Ev):
+    """n copies of a prop appear one by one (every `every` s from t), stacked in rows of `cols`"""
+    times = ("t",)
+
+    def __init__(self, kind, x, y, n, t=0, every=.25, cols=3, dx=70, dy=56, s=1.0, col=None):
+        self.kind, self.x, self.y, self.n, self.t, self.every, self.cols, self.dx, self.dy, self.s, self.col = kind, x, y, n, t, every, cols, dx, dy, s, col
+
+    def front(self, cv, t):
+        for i in range(self.n):
+            ti = self.t + i * self.every
+            if t >= ti:
+                draw_prop(cv, self.kind, self.x + (i % self.cols) * self.dx, self.y - (i // self.cols) * self.dy,
+                          self.s * pop(t, ti, .2), t, 0, self.col, steam=False)
+
+    def sounds(self):
+        return [(self.t + i * self.every, SX.pop_(600 + 60 * i), .4) for i in range(self.n)]
+
+
+# ================================================================ map / route
+class route(Ev):
+    """travel map: a paper panel (box = x0,y0,x1,y1) with a dashed line growing through stops between t0 and t1.
+    stops = [(x, y, "Name"), ...] in screen coords. Each stop pops with a whoosh. Keep the panel above y 1040."""
+    times = ("t0", "t1", "until")
+
+    def __init__(self, t0, t1, stops, box=(70, 170, 650, 760), until=None, col=(200, 40, 40), title=None):
+        self.t0, self.t1, self.stops, self.box, self.until, self.col, self.title = t0, t1, stops, box, until, col, title
+
+    def _times(self):
+        n = len(self.stops)
+        return [self.t0 + (self.t1 - self.t0) * i / max(1, n - 1) for i in range(n)]
+
+    def top(self, cv, t):
+        if t < self.t0 - .3 or (self.until is not None and t > self.until + .2):
+            return
+        k = pop(t, self.t0 - .3, .3)
+        if self.until is not None and t > self.until:
+            k *= clamp(1 - (t - self.until) / .2)
+        if k < .02:
+            return
+        x0, y0, x1, y1 = self.box
+        cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+        S = lambda p: (cx + (p[0] - cx) * k, cy + (p[1] - cy) * k)
+        pts = [S((x0, y0)), S((x1, y0)), S((x1, y1)), S((x0, y1))]
+        _screen_poly(cv, pts, (238, 222, 180), INK, 5)
+        if self.title:
+            cv.text(self.title, cx, y0 + 40 * k, 40 * k, fill=(90, 60, 30), stroke=(238, 222, 180), sw=0)
+        ts = self._times()
+        P = [S((x, y)) for (x, y, _) in self.stops]
+        prog = clamp((t - self.t0) / max(.01, self.t1 - self.t0))
+        tot = (len(P) - 1) * prog
+        for i in range(len(P) - 1):
+            seg = clamp(tot - i)
+            if seg <= 0:
+                break
+            ax, ay = P[i]
+            bx, by = P[i + 1]
+            n = 14
+            for j in range(int(n * seg)):
+                if j % 2 == 0:
+                    a, b = j / n, min(seg, (j + 1) / n)
+                    _screen_line(cv, [(lerp(ax, bx, a), lerp(ay, by, a) - math.sin(math.pi * a) * 40),
+                                      (lerp(ax, bx, b), lerp(ay, by, b) - math.sin(math.pi * b) * 40)], 6, self.col)
+        for i, ((x, y), (_, _, name), ti) in enumerate(zip(P, self.stops, ts)):
+            kk = pop(t, ti, .3)
+            if kk > .02:
+                _screen_dot(cv, x, y, 13 * kk, self.col)
+                cv.text(name, x, y - 38, 34 * kk, fill=(255, 255, 255), stroke=INK, sw=6)
+
+    def sounds(self):
+        return [(ti, SX.whoosh(.35, 2200), .4) for ti in self._times()] + [(ti + .05, SX.pop_(800), .4) for ti in self._times()]
+
+
+def _screen_poly(cv, pts, fill, outline, w):
+    cv.d.polygon([(x * SS, y * SS) for x, y in pts], fill=fill, outline=outline, width=int(w * SS))
+
+
+def _screen_line(cv, pts, w, col):
+    cv.d.line([(x * SS, y * SS) for x, y in pts], fill=col, width=int(w * SS))
+
+
+def _screen_dot(cv, x, y, r, col):
+    cv.d.ellipse([(x - r) * SS, (y - r) * SS, (x + r) * SS, (y + r) * SS], fill=col, outline=INK, width=int(3 * SS))

@@ -1,4 +1,6 @@
 pillow
 numpy
-edge-tts
 imageio-ffmpeg
+kokoro-onnx
+soundfile
+edge-tts

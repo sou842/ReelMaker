@@ -3,6 +3,8 @@
 !/.gitignore
 !/README.md
 !/requirements.txt
+!/.claude-plugin/
+!/skills/
 !/studio/
 !/engine/
 /engine/*
@@ -20,3 +22,4 @@ out/
 *.mp4
 *.wav
 *.mp3
+*.spec

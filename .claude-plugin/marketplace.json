@@ -1,0 +1,12 @@
+{
+  "name": "reelmaker",
+  "description": "ReelMaker plugin marketplace",
+  "owner": { "name": "sou842" },
+  "plugins": [
+    {
+      "name": "reelmaker",
+      "source": "./",
+      "description": "Make short vertical stickman story videos from one small story file."
+    }
+  ]
+}

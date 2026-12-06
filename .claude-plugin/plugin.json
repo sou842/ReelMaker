@@ -1,0 +1,7 @@
+{
+  "name": "reelmaker",
+  "description": "Make short vertical stickman story videos (voice, characters, effects, sound, music, captions) from one small story file.",
+  "author": { "name": "sou842" },
+  "repository": "https://github.com/sou842/ReelMaker",
+  "keywords": ["video", "animation", "reels", "shorts", "stickman"]
+}

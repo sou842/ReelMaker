@@ -7,8 +7,13 @@ from PIL import Image, ImageDraw, ImageFont
 W, H, SS = 720, 1280, 2
 INK = (26, 22, 20)
 SKIN = (250, 246, 232)
-FONT_B = "C:/Windows/Fonts/comicbd.ttf"
-FONT_I = "C:/Windows/Fonts/impact.ttf"
+import os as _os
+_FD = _os.path.join(_os.path.dirname(_os.path.abspath(__file__)), "..", "studio", "fonts")
+# bundled free (OFL) fonts; old Windows fonts kept as fallback
+FONT_B = _os.path.join(_FD, "ComicNeue-Bold.ttf")
+FONT_I = _os.path.join(_FD, "Anton-Regular.ttf")
+if not _os.path.exists(FONT_B):
+    FONT_B, FONT_I = "C:/Windows/Fonts/comicbd.ttf", "C:/Windows/Fonts/impact.ttf"
 _fonts = {}
 STYLE = {"clean": False}
 

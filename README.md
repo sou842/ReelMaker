@@ -3,20 +3,30 @@
 Short vertical (720x1280, 30 fps) stickman story videos from one small story file: narration, characters, effects, sound effects, music and captions.
 Built so an AI assistant (Claude) can make a full video by writing a short story file instead of hundreds of lines of drawing and audio code.
 
-## Quick start
+## Install as a Claude Code plugin
 ```
-pip install -r requirements.txt
-python studio/make.py studio/examples/firecracker/story.py voice    # narration + word timings
-python studio/make.py studio/examples/firecracker/story.py stills   # preview sheet -> out/sheet.png
-python studio/make.py studio/examples/firecracker/story.py video    # full mp4
+/plugin marketplace add sou842/ReelMaker
+/plugin install reelmaker@reelmaker
 ```
-How to write a story: [studio/GUIDE.md](studio/GUIDE.md).
+Then ask Claude: "make a ReelMaker video about how coffee was discovered". The first run sets up Python packages and the offline voice.
+
+## Use without Claude
+```
+python studio/setup.py ~/.reelmaker                      # once: venv + packages + voice model (prints the python to use)
+python studio/make.py videos/coffee/story.py new         # starter story
+python studio/make.py videos/coffee/story.py voice       # narration + word timings + check
+python studio/make.py videos/coffee/story.py stills      # preview sheet -> out/sheet.png
+python studio/make.py videos/coffee/story.py video       # full mp4
+```
+How to write a story: [studio/GUIDE.md](studio/GUIDE.md). Example: [studio/examples/firecracker/story.py](studio/examples/firecracker/story.py).
 
 ## Layout
-- `studio/`: story runtime (`studio.py`), effects (`fx.py`), sound synths (`sfx.py`), music presets (`music.py`), command (`make.py`), guide, examples.
+- `studio/`: story runtime (`studio.py`), effects (`fx.py`), sound synths (`sfx.py`), music (`music.py`), voice (`tts.py`), background painter (`paint.py`), command (`make.py`), setup, guide, examples, fonts.
+- `skills/reelmaker/` + `.claude-plugin/`: the Claude Code plugin.
 - `engine/`: canvas + camera (`lib.py`), stickguy characters (`stickguy.py`), scene kit (`cast.py`), background painting helpers (`scenery.py`).
 - `assets/backgrounds/`: background images (`NAME.png`, optional `NAME_fg.png` foreground layer).
 
 ## Known limits
-- Windows paths for fonts (Comic Sans Bold, Impact) and ffmpeg (expects `tools/venv/.../imageio_ffmpeg` binary) are hard-coded for now.
-- Edge TTS is for testing; a commercially licensed voice is needed before selling.
+- Voice: Kokoro-82M (Apache-2.0) offline by default. `VOICE_ENGINE = "edge"` uses Microsoft Edge TTS, for testing only (not for commercial use).
+- Fonts: Comic Neue and Anton (SIL Open Font License, in studio/fonts).
+- Characters face the front only; tested on Windows so far.
