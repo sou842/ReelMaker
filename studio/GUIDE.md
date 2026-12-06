@@ -10,7 +10,7 @@ Read only this file. Do not read the engine code unless a story truly needs a ne
 5. `MK ... video` -> `projects/NAME/NAME.mp4` (run in background; ~1 min per 8 s of video).
 Progress: every long step prints `[video]  42%  rendering frames ... ~3 min left` lines and writes `build/status.json`; `MK ... status` prints it.
 Shortcut: `MK ... all` runs voice (only if needed), preview and video in one go and stops at the first failure.
-Dashboard: `MK projects ui` opens a browser page for all stories under that folder: pipeline steps (marks what is outdated after you edit the story), live progress with time left and a Stop button, a Problems tab (from check, with a copy-for-Claude button), a storyboard (narration + frames of every shot), video player/download, story file, log, a New video button and a system check.
+Dashboard: opens by itself in the browser when voice/video/all starts (set REELMAKER_NO_BROWSER=1 to stop that); `MK projects ui` opens it by hand; a browser page for all stories under that folder: pipeline steps (marks what is outdated after you edit the story), live progress with time left and a Stop button, a Problems tab (from check, with a copy-for-Claude button), a storyboard (narration + frames of every shot), video player/download, story file, log, a New video button and a system check.
 Other: `MK - backgrounds` lists built-in backgrounds, `MK - doctor` checks the install.
 
 ## Length and pacing

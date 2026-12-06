@@ -21,7 +21,7 @@ Do this before anything else, even if the user only asked you to "understand the
 - Put each video in its own folder, for example `videos/NAME/story.py`. Start it with `PYTHON studio/make.py videos/NAME/story.py new`.
 - Steps: `voice` (records narration, then checks) -> fix every problem it lists -> `stills` (look at `out/sheet.png`, fix what reads badly) -> `video`. Or `all` runs voice (if needed), preview and video in one go.
 - `video` takes about 1 minute per 8 seconds of video: run it in the background and report progress with `PYTHON studio/make.py videos/NAME/story.py status` (percent and time left) every minute or so. Tell the user right away when it finishes and where the file is.
-- Offer the dashboard once per session: `PYTHON studio/make.py videos ui` (run in the background). It opens a page with all videos, live progress, a Stop button, the storyboard, problems and a video player.
+- The dashboard opens by itself in the browser when `voice`, `video` or `all` starts (tell the user it is there). To open it manually: `PYTHON studio/make.py videos ui`. It is a page with all videos, live progress, a Stop button, the storyboard, problems and a video player.
 - Report honestly: say what you verified (check passed, stills looked right) and what you did not (audio, motion).
 
 ## Rules

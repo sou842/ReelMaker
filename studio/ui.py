@@ -223,6 +223,7 @@ class App:
             log.flush()
             env = dict(os.environ, PYTHONUNBUFFERED="1", PYTHONIOENCODING="utf-8")
             env.pop("REELMAKER_STEP", None)
+            env["REELMAKER_FROM_UI"] = "1"
             kw = {} if os.name == "nt" else {"start_new_session": True}
             _jobs[path] = subprocess.Popen([sys.executable, os.path.join(HERE, "make.py"), path, cmd], cwd=self.root,
                                            stdout=log, stderr=subprocess.STDOUT, env=env, **kw)

@@ -204,7 +204,7 @@ const ago=t=>{if(!t)return'';const s=Date.now()/1000-t;return s<45?'just now':s<
 const cap=s=>s?s[0].toUpperCase()+s.slice(1):'';
 const JOB={voice:'Voice',check:'Check',stills:'Preview',video:'Video',all:'Everything'};
 const STEPICON={voice:'mic',check:'shield',preview:'image',video:'film'};
-const TABS=[['video','Video','film'],['storyboard','Storyboard','image'],['problems','Problems','alert'],['story','Story file','doc'],['log','Log','log']];
+const TABS=[['video','Video','film'],['storyboard','Storyboard','image'],['problems','Problems','alert'],['log','Details','log']];
 const S={projects:[],sel:null,d:null,tab:null,tabUser:false,filter:'all',q:'',root:'',health:null,shell:null,lb:null};
 
 async function api(url,post){const r=await fetch(url,post?{method:'POST'}:undefined);return r.json()}

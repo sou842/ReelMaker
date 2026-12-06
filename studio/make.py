@@ -236,6 +236,50 @@ def ensure_env(cmd):
     sys.exit(subprocess.call([py] + sys.argv, env=dict(os.environ, REELMAKER_REEXEC="1")))
 
 
+def open_dashboard(path):
+    """when a long job starts from the terminal/Claude: make sure the dashboard is running and open it on this video"""
+    if os.environ.get("REELMAKER_FROM_UI") or os.environ.get("REELMAKER_NO_BROWSER"):
+        return
+    try:
+        import urllib.request, webbrowser, urllib.parse
+        story = os.path.abspath(path)
+        root = os.path.dirname(os.path.dirname(story))
+        port = None
+        for p in range(8765, 8785):
+            try:
+                d = json.load(urllib.request.urlopen("http://127.0.0.1:%d/api/projects" % p, timeout=1))
+                if os.path.normcase(d.get("root", "")) == os.path.normcase(root):
+                    port = p
+                    break
+            except Exception:
+                continue
+        if port is None:
+            kw = dict(creationflags=0x00000008 | 0x00000200) if os.name == "nt" else dict(start_new_session=True)
+            env = dict(os.environ, REELMAKER_NO_BROWSER="1", REELMAKER_REEXEC="1")
+            subprocess.Popen([sys.executable, os.path.abspath(__file__), root, "ui"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                             stdin=subprocess.DEVNULL, env=env, **kw)
+            for _ in range(30):
+                time.sleep(.3)
+                for p in range(8765, 8785):
+                    try:
+                        d = json.load(urllib.request.urlopen("http://127.0.0.1:%d/api/projects" % p, timeout=1))
+                        if os.path.normcase(d.get("root", "")) == os.path.normcase(root):
+                            port = p
+                    except Exception:
+                        pass
+                    if port:
+                        break
+                if port:
+                    break
+        if port:
+            pid = os.path.relpath(story, root).replace(os.sep, "/")
+            url = "http://127.0.0.1:%d/#p=%s" % (port, urllib.parse.quote(pid))
+            print("Dashboard (live progress):", url, flush=True)
+            webbrowser.open(url)
+    except Exception:
+        pass
+
+
 def main():
     path, cmd, args = sys.argv[1], sys.argv[2], sys.argv[3:]
     ensure_env(cmd)
@@ -258,6 +302,8 @@ def main():
         open(path, "w", encoding="utf-8").write(TEMPLATE)
         print("wrote", path)
         return
+    if cmd in ("voice", "video", "all"):
+        open_dashboard(path)
     import studio
     try:
         st = studio.Story(path)
