@@ -3,6 +3,10 @@
 Short vertical (720x1280, 30 fps) stickman story videos from one small story file: narration, characters, effects, sound effects, music and captions.
 Built so an AI assistant (Claude) can make a full video by writing a short story file instead of hundreds of lines of drawing and audio code.
 
+## Fastest way: let Claude set it up
+Clone this repo, open the folder in Claude Code and say **"set it up"** (or just "understand this project").
+Claude reads `.claude/CLAUDE.md`, checks for Python 3.10+ (and offers to install it if missing), runs `studio/setup.py` once (about 5-10 minutes, ~500 MB: packages + offline voice) and tells you when it is ready. You do not run any command yourself.
+
 ## Install as a Claude Code plugin
 ```
 /plugin marketplace add sou842/ReelMaker

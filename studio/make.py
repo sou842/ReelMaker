@@ -218,8 +218,27 @@ def doctor():
     print("ALL GOOD" if ok else "FIX THE MISSING ITEMS ABOVE")
 
 
+def ensure_env(cmd):
+    """Run inside the ReelMaker environment. Called with a Python that lacks the packages (e.g. the system Python)?
+    Re-run this same command with the environment's Python that studio/setup.py created. Not set up yet -> say how."""
+    if cmd in ("status", "new") or os.environ.get("REELMAKER_REEXEC"):
+        return
+    import importlib.util
+    if importlib.util.find_spec("PIL") and importlib.util.find_spec("numpy"):
+        return
+    import setup as S
+    ok, msg, py = S.check()
+    if not py:
+        sys.exit("ReelMaker is not set up on this computer yet (%s).\n"
+                 "Run this once (about 5-10 minutes):\n    \"%s\" \"%s\"\n"
+                 "It needs Python 3.10 or newer. If 'python' is not found, try python3 (Mac/Linux) or 'py -3' (Windows)." % (
+                     msg, sys.executable or "python", os.path.join(HERE, "setup.py")))
+    sys.exit(subprocess.call([py] + sys.argv, env=dict(os.environ, REELMAKER_REEXEC="1")))
+
+
 def main():
     path, cmd, args = sys.argv[1], sys.argv[2], sys.argv[3:]
+    ensure_env(cmd)
     if cmd == "doctor":
         return doctor()
     if cmd == "backgrounds":
