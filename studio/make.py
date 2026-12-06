@@ -5,28 +5,38 @@
   python studio/make.py STORY.py stills [N t ..]  contact sheet: 3 stills per shot (or shot N at times t..) -> out/sheet.png
   python studio/make.py STORY.py audio            music + sfx + voice -> build/mix.wav
   python studio/make.py STORY.py video [OUT.mp4]  check + audio + full render (~1 min per 8 s of video)
+  python studio/make.py STORY.py status           what is running / done / failed for this story (percent, time left)
   python studio/make.py STORY.py new              start a new story file from the template
+  python studio/make.py ROOT ui                   open the dashboard in the browser for all stories under ROOT
   python studio/make.py - backgrounds             list built-in backgrounds
   python studio/make.py - doctor                  check the install (packages, fonts, ffmpeg, voice model)"""
 import os, sys, json, time, asyncio, subprocess, multiprocessing as mp
 sys.dont_write_bytecode = True          # never write cache files into the plugin or user folders
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+from progress import Progress, read as read_status, describe as describe_status
 
 
 def voice(st):
     if st.voice_engine == "edge":
         return voice_edge(st)
     import tts
-    tts.ensure_model()
+    pg = Progress(st.build, "voice", {"download voice model": .5 if not _model_ready(tts) else .001, "narration": 1})
+    tts.ensure_model(lambda d, t: pg.update("download voice model", d, t, "%d of %d MB" % (d // 1_000_000, t // 1_000_000)))
     os.makedirs(st.build, exist_ok=True)
     out = []
     for i, s in enumerate(st.shots):
+        pg.update("narration", i, len(st.shots), "shot %d of %d" % (i + 1, len(st.shots)))
         p = os.path.join(st.build, "voice-%02d.mp3" % (i + 1))
         words = tts.synth(s.line, p, voice=st.voice)
         out.append(dict(text=s.line, words=words, file=p))
         print("shot", i + 1, "%.1fs" % (words[-1]["t"] + words[-1]["d"]))
     json.dump(out, open(os.path.join(st.build, "timing.json"), "w"), indent=1)
+    pg.done(note="%d shots" % len(st.shots))
+
+
+def _model_ready(tts):
+    return all(os.path.exists(os.path.join(tts.MODEL_DIR, n)) for n in tts.FILES)
 
 
 def voice_edge(st):
@@ -60,14 +70,18 @@ def voice_edge(st):
     json.dump(out, open(os.path.join(st.build, "timing.json"), "w"), indent=1)
 
 
-def check(st):
+def check(st, record=False):
     if not st.ready and not st.errors:
         st.errors.append("no narration timing yet: run 'voice' first")
     if st.errors:
         print("PROBLEMS (fix these, then run check again):")
         for e in st.errors:
             print("  -", e)
+        if record:
+            Progress(st.build, "check", {"check": 1}).failed("%d problem(s): " % len(st.errors) + " | ".join(st.errors))
         return False
+    if record:
+        Progress(st.build, "check", {"check": 1}).done(note="OK, %.1f s, %d warning(s)" % (st.TOTAL, len(st.warnings)))
     for w in st.warnings:
         print("  warning:", w)
     print("OK  %d shots, %.1f s" % (len(st.shots), st.TOTAL), " ".join("%.1f" % L for L in st.LEN))
@@ -84,7 +98,11 @@ def stills(st, args):
         times = [st.STARTS[n] + float(a) for a in args[1:]]
     else:
         times = [st.STARTS[i] + st.LEN[i] * k for i in range(len(st.shots)) for k in (.2, .5, .85)]
-    ims = [Image.frombytes("RGB", (W, H), st.frame(tg)) for tg in times]
+    pg = Progress(st.build, "stills", {"drawing frames": 1})
+    ims = []
+    for k, tg in enumerate(times):
+        pg.update("drawing frames", k, len(times), "frame %d of %d" % (k + 1, len(times)))
+        ims.append(Image.frombytes("RGB", (W, H), st.frame(tg)))
     cols = 3 if not args else min(len(ims), 4)
     tw, th = W // 3, H // 3
     rows = (len(ims) + cols - 1) // cols
@@ -93,7 +111,7 @@ def stills(st, args):
         sheet.paste(im.resize((tw, th)), ((k % cols) * tw, (k // cols) * th))
     p = os.path.join(out, "sheet.png")
     sheet.save(p)
-    print("wrote", p)
+    pg.done(p)
 
 
 def video(st, outp):
@@ -101,6 +119,8 @@ def video(st, outp):
     FF = studio.SX.FF
     from lib import W, H
     os.environ["STUDIO_STORY"] = st.path
+    pg = Progress(st.build, "video", {"sound mix": .06, "rendering frames": .94})
+    pg.update("sound mix", 0, 1, "music + sound effects + voice")
     audio = st.mix()
     n = int(st.TOTAL * 30)
     cmd = [FF, "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", "%dx%d" % (W, H), "-r", "30", "-i", "-", "-i", audio,
@@ -110,11 +130,11 @@ def video(st, outp):
     with mp.Pool(max(1, mp.cpu_count() - 1)) as pool:
         for i, b in enumerate(pool.imap(studio.worker_frame, range(n), chunksize=4)):
             p.stdin.write(b)
-            if i % 150 == 0:
-                print("frame", i, "/", n, flush=True)
+            pg.update("rendering frames", i + 1, n, "frame %d of %d" % (i + 1, n))
     p.stdin.close()
-    p.wait()
-    print("done", outp)
+    if p.wait() != 0:
+        raise RuntimeError("ffmpeg failed to write the video")
+    pg.done(os.path.abspath(outp))
 
 
 TEMPLATE = '''from studio import *
@@ -167,6 +187,12 @@ def main():
         d = os.path.join(HERE, "..", "assets", "backgrounds")
         print(" ".join(sorted(f[:-4] for f in os.listdir(d) if f.endswith(".png") and not f.endswith("_fg.png"))))
         return
+    if cmd == "status":
+        print(describe_status(read_status(os.path.join(os.path.dirname(os.path.abspath(path)), "build"))))
+        return
+    if cmd == "ui":
+        import ui
+        return ui.serve(path if path != "-" else os.getcwd(), *(int(a) for a in args[:1]))
     if cmd == "new":
         if os.path.exists(path):
             sys.exit("already exists: " + path)
@@ -176,13 +202,28 @@ def main():
         return
     import studio
     st = studio.Story(path)
+    try:
+        run(studio, st, path, cmd, args)
+    except SystemExit:
+        raise
+    except BaseException as e:
+        import traceback
+        traceback.print_exc()
+        d = read_status(st.build)
+        job = d["job"] if d and d.get("state") == "running" else cmd
+        p = Progress(st.build, job, {"x": 1})
+        p.failed("%s: %s" % (type(e).__name__, e))
+        sys.exit(1)
+
+
+def run(studio, st, path, cmd, args):
     if cmd == "voice":
         voice(st)
         st = studio.Story(path)
         check(st)
     elif cmd == "check":
-        check(st)
-    elif not check(st):
+        check(st, record=True)
+    elif not check(st, record=True):
         sys.exit(1)
     elif cmd == "stills":
         stills(st, args)

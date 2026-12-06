@@ -17,8 +17,11 @@ python studio/make.py videos/coffee/story.py new         # starter story
 python studio/make.py videos/coffee/story.py voice       # narration + word timings + check
 python studio/make.py videos/coffee/story.py stills      # preview sheet -> out/sheet.png
 python studio/make.py videos/coffee/story.py video       # full mp4
+python studio/make.py videos ui                          # dashboard in the browser: progress, preview, player, buttons
 ```
 How to write a story: [studio/GUIDE.md](studio/GUIDE.md). Example: [studio/examples/firecracker/story.py](studio/examples/firecracker/story.py).
+
+Testing a new install? Follow [TESTING.md](TESTING.md).
 
 ## Layout
 - `studio/`: story runtime (`studio.py`), effects (`fx.py`), sound synths (`sfx.py`), music (`music.py`), voice (`tts.py`), background painter (`paint.py`), command (`make.py`), setup, guide, examples, fonts.

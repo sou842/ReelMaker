@@ -24,4 +24,10 @@ Set the env var `REELMAKER_DATA="${CLAUDE_PLUGIN_DATA}"` on every command so the
 5. `... stills`, then look at `videos/NAME/out/sheet.png` and fix what reads badly (1-2 rounds).
 6. `... video` (run it in the background) -> `videos/NAME/NAME.mp4`.
 
+## Keep the user informed (long steps: first setup, voice, video)
+- Before a long step, say what it is and roughly how long it takes (video: ~1 min per 8 s of video; first voice run also downloads ~340 MB once).
+- Run long steps in the background. While they run, check `PY ".../make.py" videos/NAME/story.py status` and tell the user the percent and time left in one short line. When it finishes, say so right away with the file path.
+- Offer the dashboard once per session: `PY "${CLAUDE_PLUGIN_ROOT}/studio/make.py" videos ui` (run in the background). It opens a page in the browser with every video, live progress bars, the preview sheet, a video player and buttons for each step, so the user can follow along and re-run steps without chat.
+- If status says FAILED or "stopped responding", read the end of the output, fix the cause and run the step again.
+
 Tell the user what you verified (check passed, stills looked right) and what you did not (you cannot hear the audio or watch the motion).

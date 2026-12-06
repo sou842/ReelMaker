@@ -44,16 +44,27 @@ SPEED = 1.08   # slightly brisk, explainer pace
 _tts = None
 
 
-def ensure_model():
-    """Download the model + voices into tools/models/ if missing. Returns paths."""
+def ensure_model(report=None):
+    """Download the model + voices into MODEL_DIR if missing (prints progress; report(done_bytes, total_bytes) optional). Returns paths."""
     os.makedirs(MODEL_DIR, exist_ok=True)
     paths = []
     for name, size in FILES.items():
         p = os.path.join(MODEL_DIR, name)
         if not os.path.exists(p) or os.path.getsize(p) < size * 0.9:
-            print(f"downloading {name} (~{size // 1_000_000} MB) ...")
+            print(f"downloading voice file {name} (~{size // 1_000_000} MB, one time only) ...", flush=True)
             tmp = p + ".part"
-            urllib.request.urlretrieve(BASE + name, tmp)
+            last = [-1]
+
+            def hook(blocks, bs, total, _name=name):
+                total = total if total > 0 else FILES[_name]
+                done = min(total, blocks * bs)
+                pc = int(100 * done / total)
+                if pc // 5 != last[0]:
+                    last[0] = pc // 5
+                    print(f"  {_name}: {pc}% ({done // 1_000_000} of {total // 1_000_000} MB)", flush=True)
+                if report:
+                    report(done, total)
+            urllib.request.urlretrieve(BASE + name, tmp, hook)
             os.replace(tmp, p)
         paths.append(p)
     return paths

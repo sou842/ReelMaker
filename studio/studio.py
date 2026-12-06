@@ -540,7 +540,7 @@ class Story:
             T = Clock(self.WORDS[i], self.LEN[i], errs, where)
             self.clocks.append(T)
             if s.bg and not self.bg_file(s.bg):
-                errs.append("%s: background '%s' not found (built-in list: python studio/make.py x backgrounds; or paint it via BACKGROUNDS)" % (where, s.bg))
+                errs.append("%s: background '%s' not found (list built-ins: make.py - backgrounds; or paint it via BACKGROUNDS)" % (where, s.bg))
             s._fg = bool(s.fg and s.bg and self.bg_file(s.bg + "_fg"))
             s._zoom = [(T(a, where + " zoom"), z) for a, z in s.zoom] if isinstance(s.zoom, (list, tuple)) else [(0, s.zoom)]
             s._camx = [(T(a, where + " camx"), x) for a, x in s.camx] if isinstance(s.camx, (list, tuple)) else [(0, s.camx)]
