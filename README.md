@@ -26,7 +26,7 @@ python studio/make.py videos/coffee/story.py all         # voice + preview + vid
 ```
 How to write a story: [studio/GUIDE.md](studio/GUIDE.md). Example: [studio/examples/firecracker/story.py](studio/examples/firecracker/story.py).
 
-**Dashboard:** every video with its pipeline (Voice, Check, Preview, Video; steps marked outdated after you edit the story), live progress with time left and a Stop button, a Problems tab, a storyboard with frames and narration per shot, video player and download, story file, log, a New video button and a system check. Light and dark themes.
+**Dashboard:** opens by itself when a video starts. One simple page: pick a video, see a progress bar with time left (and Stop), or a plain list of problems, or the finished video with Download, plus every shot with its narration.
 
 Testing a new install? Follow [TESTING.md](TESTING.md).
 
