@@ -2,144 +2,175 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ReelMaker</title>
 <style>
-:root{--bg:#f6f5f2;--card:#fff;--ink:#1d1d1b;--mute:#76746e;--line:#e4e2dc;--acc:#e8590c;--acc2:#fff1e8;--ok:#2b8a3e;--ok2:#e9f7ec;--bad:#c92a2a;--bad2:#fdecec}
-[data-theme=dark]{--bg:#161614;--card:#21211e;--ink:#f1efe9;--mute:#9b988f;--line:#34332f;--acc:#ff8a4c;--acc2:#2e2118;--ok:#69db7c;--ok2:#1b2b1f;--bad:#ff8787;--bad2:#33201f}
+:root{--bg:#f3f2ee;--side:#fbfaf8;--card:#fff;--ink:#1c1b19;--mute:#7a776f;--line:#e6e3dc;--acc:#ff6b2c;--acc2:#fff0e8;--ok:#1f9d55;--ok2:#e7f6ee;--bad:#d6336c;--bad2:#fdebf1;--sh:0 1px 2px #0001,0 8px 24px #0000000d}
+[data-theme=dark]{--bg:#121211;--side:#191917;--card:#1f1f1c;--ink:#f2efe8;--mute:#98958c;--line:#2f2e2a;--acc:#ff8a4c;--acc2:#2d1f16;--ok:#4cd68a;--ok2:#14261c;--bad:#ff7aa5;--bad2:#2e1822;--sh:0 1px 2px #0005,0 8px 24px #0004}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
-.top{display:flex;align-items:center;gap:12px;padding:14px 20px;max-width:980px;margin:0 auto}
-.brand{font-weight:800;font-size:18px;letter-spacing:-.2px}
-.brand i{display:inline-block;width:22px;height:22px;border-radius:6px;background:var(--acc);vertical-align:-4px;margin-right:8px}
-.sp{flex:1}
-select,.btn{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:8px 14px;cursor:pointer}
-select{max-width:260px}
-.btn{font-weight:600;text-decoration:none;display:inline-block}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:grid;grid-template-columns:270px minmax(0,1fr)}
+@media(max-width:760px){body{grid-template-columns:1fr}}
+aside{background:var(--side);border-right:1px solid var(--line);padding:20px 14px;display:flex;flex-direction:column;gap:14px;height:100vh;position:sticky;top:0;overflow:auto}
+@media(max-width:760px){aside{height:auto;position:static;border:0;border-bottom:1px solid var(--line)}}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:19px;letter-spacing:-.3px;padding:0 6px}
+.logo{width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,#ff9a3c,#ff4d2c);display:grid;place-items:center;color:#fff;font-size:14px}
+.btn{font:inherit;font-weight:600;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;padding:9px 16px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:8px;transition:.15s}
 .btn:hover{border-color:var(--mute)}
-.btn.main{background:var(--acc);border-color:var(--acc);color:#fff}
-.btn.big{padding:14px 26px;font-size:18px;border-radius:12px}
+.btn.main{background:var(--acc);border-color:var(--acc);color:#fff;box-shadow:0 6px 16px #ff6b2c40}
+.btn.main:hover{filter:brightness(1.06)}
+.btn.big{padding:15px 30px;font-size:17px;border-radius:14px}
 .btn.ghost{border-color:transparent;background:none;color:var(--mute)}
-main{max-width:980px;margin:0 auto;padding:0 20px 60px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:26px}
-h1{margin:0 0 6px;font-size:26px;letter-spacing:-.4px}
+.list{display:flex;flex-direction:column;gap:6px;flex:1}
+.item{display:flex;gap:12px;align-items:center;padding:8px;border-radius:14px;cursor:pointer;border:1px solid transparent}
+.item:hover{background:var(--bg)}
+.item.on{background:var(--card);border-color:var(--line);box-shadow:var(--sh)}
+.thumb{width:40px;height:70px;border-radius:8px;background:var(--line) center/cover;flex:none}
+.item b{display:block;font-size:15px;line-height:1.2;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pill{font-size:12.5px;display:inline-flex;align-items:center;gap:6px;color:var(--mute)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--mute)}
+.dot.ok{background:var(--ok)}.dot.bad{background:var(--bad)}.dot.run{background:var(--acc);animation:pulse 1.2s infinite}
+@keyframes pulse{50%{opacity:.3}}
+.sidefoot{display:flex;justify-content:space-between;align-items:center;color:var(--mute);font-size:13px}
+main{min-width:0;padding:34px clamp(18px,4vw,56px) 70px;max-width:1100px;width:100%}
+.head{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:22px}
+h1{margin:0;font-size:30px;letter-spacing:-.6px}
+h2{font-size:19px;margin:44px 0 6px;letter-spacing:-.3px}
 .mute{color:var(--mute)}
-.bar{height:16px;border-radius:99px;background:var(--line);overflow:hidden;margin:18px 0 10px}
-.bar>div{height:100%;background:var(--acc);border-radius:99px;transition:width .8s}
-.pct{font-size:44px;font-weight:800;letter-spacing:-1px}
-.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:18px}
-.hero{display:grid;grid-template-columns:260px 1fr;gap:28px;align-items:start}
-@media(max-width:640px){.hero{grid-template-columns:1fr}}
-video{width:100%;border-radius:12px;background:#000;max-height:70vh}
-.bad{background:var(--bad2);border-color:var(--bad)}
-.bad h1{color:var(--bad)}
-.ok{background:var(--ok2)}
-.note{background:var(--acc2);border:1px solid var(--acc);border-radius:10px;padding:10px 14px;margin-top:14px}
-ul{padding-left:20px;margin:10px 0}li{margin:4px 0}
-h2{font-size:18px;margin:34px 0 12px}
-.shots{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
-.shot{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
-.shot img,.shot .ph{width:100%;aspect-ratio:9/16;object-fit:cover;display:block;background:var(--line);cursor:zoom-in}
-.shot p{margin:0;padding:10px 12px;font-size:14px}
-.shot b{color:var(--acc)}
-details{margin-top:34px;color:var(--mute)}
-summary{cursor:pointer}
-pre{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;overflow:auto;max-height:320px;font-size:12px;color:var(--ink);white-space:pre-wrap}
-#lb{position:fixed;inset:0;background:#000d;display:none;align-items:center;justify-content:center;z-index:9}
-#lb img{max-height:94vh;max-width:94vw;border-radius:10px}
-#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:10px;display:none}
-.empty{text-align:center;padding:60px 20px}
+.badge{font-size:13px;font-weight:700;padding:4px 12px;border-radius:99px;background:var(--line)}
+.badge.ok{background:var(--ok2);color:var(--ok)}.badge.bad{background:var(--bad2);color:var(--bad)}.badge.run{background:var(--acc2);color:var(--acc)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:22px;box-shadow:var(--sh);padding:30px;display:grid;grid-template-columns:300px minmax(0,1fr);gap:38px;align-items:center}
+@media(max-width:820px){.panel{grid-template-columns:1fr}}
+.phone{position:relative;border-radius:30px;padding:9px;background:#111;box-shadow:0 18px 40px #0004;width:100%;max-width:300px;margin:0 auto}
+.phone video,.phone .scr{width:100%;aspect-ratio:9/16;border-radius:22px;display:block;background:#222 center/cover;object-fit:cover}
+.phone .scr.dim{filter:brightness(.55) saturate(.8)}
+.spin{position:absolute;inset:0;display:grid;place-items:center}
+.spin i{width:46px;height:46px;border-radius:50%;border:4px solid #fff5;border-top-color:#fff;animation:rot 1s linear infinite}
+@keyframes rot{to{transform:rotate(360deg)}}
+.big-n{font-size:64px;font-weight:800;letter-spacing:-2px;line-height:1}
+.bar{height:14px;border-radius:99px;background:var(--line);overflow:hidden;margin:16px 0 12px}
+.bar>div{height:100%;border-radius:99px;background:linear-gradient(90deg,#ff9a3c,#ff4d2c);transition:width .8s}
+.steps{display:flex;gap:10px;margin:22px 0 4px;flex-wrap:wrap}
+.step{display:flex;align-items:center;gap:8px;padding:7px 14px;border-radius:99px;background:var(--bg);color:var(--mute);font-weight:600;font-size:14px}
+.step.now{background:var(--acc2);color:var(--acc)}.step.done{color:var(--ok)}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:24px}
+.note{background:var(--acc2);border-radius:12px;padding:10px 14px;margin-top:16px;font-size:14px}
+.errs{list-style:none;padding:0;margin:18px 0 0;display:flex;flex-direction:column;gap:8px}
+.errs li{background:var(--bad2);color:var(--ink);border-radius:12px;padding:10px 14px;font-size:14.5px;border-left:4px solid var(--bad)}
+.shots{display:flex;gap:16px;overflow-x:auto;padding:14px 4px 18px;scroll-snap-type:x proximity}
+.shot{flex:none;width:190px;scroll-snap-align:start}
+.shot .im{width:100%;aspect-ratio:9/16;border-radius:16px;background:var(--line) center/cover;cursor:zoom-in;box-shadow:var(--sh);position:relative;display:grid;place-items:center;color:var(--mute);font-weight:800;font-size:28px}
+.shot .no{position:absolute;top:8px;left:8px;background:#000a;color:#fff;font-size:12px;font-weight:700;border-radius:99px;padding:2px 9px}
+.shot p{margin:10px 2px 0;font-size:13.5px;color:var(--mute);line-height:1.4}
+details{margin-top:30px;color:var(--mute)}summary{cursor:pointer}
+pre{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;overflow:auto;max-height:300px;font-size:12px;color:var(--ink);white-space:pre-wrap}
+.empty{text-align:center;padding:90px 20px}
+#lb{position:fixed;inset:0;background:#000d;display:none;align-items:center;justify-content:center;z-index:9;cursor:zoom-out}
+#lb img{max-height:94vh;max-width:94vw;border-radius:14px}
+#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:11px 20px;border-radius:12px;display:none;box-shadow:var(--sh);z-index:10}
 </style></head><body>
-<div class="top">
-  <div class="brand"><i></i>ReelMaker</div>
-  <select id="pick" title="Choose a video"></select>
-  <div class="sp"></div>
-  <button class="btn ghost" id="theme" title="Dark / light">&#9680;</button>
-  <button class="btn" id="new">+ New video</button>
-</div>
+<aside>
+  <div class="brand"><span class="logo">&#9654;</span>ReelMaker</div>
+  <button class="btn main" id="new">+ New video</button>
+  <div class="list" id="list"></div>
+  <div class="sidefoot"><a href="#" class="mute" data-a="health" style="color:inherit">Check install</a><button class="btn ghost" id="theme" style="padding:4px 8px">&#9680; Theme</button></div>
+</aside>
 <main id="main"></main>
 <div id="lb"><img></div><div id="toast"></div>
 <script>
 const $=s=>document.querySelector(s),enc=encodeURIComponent;
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const S={list:[],sel:null,d:null,root:''};
+const S={list:[],sel:null,d:null};
 const api=async(u,post)=>(await fetch(u,post?{method:'POST'}:undefined)).json();
 const mmss=s=>s==null?'?':(s>=60?Math.floor(s/60)+' min '+String(Math.round(s%60)).padStart(2,'0')+' s':Math.round(s)+' s');
-function toast(m,bad){const t=$('#toast');t.textContent=m;t.style.display='block';t.style.background=bad?'#c92a2a':'';t.style.color=bad?'#fff':'';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',3500)}
+const frameUrl=(d,n)=>`/file?f=frame&n=${n}&p=${enc(d.id)}&t=${d.frames_m}`;
+function toast(m,bad){const t=$('#toast');t.textContent=m;t.style.display='block';t.style.background=bad?'#d6336c':'';t.style.color=bad?'#fff':'';clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display='none',3500)}
+function kind(d){return d.running?'run':(d.status&&d.status.state==='failed')||d.errors?'bad':d.video?'ok':'new'}
+const KT={run:'Working…',bad:'Needs fixing',ok:'Ready',new:'Not made yet'};
 
 function view(d){
-  const st=d.status||{},rep=d.report,shots=(rep&&rep.shots)||[];
+  const st=d.status||{},rep=d.report,shots=(rep&&rep.shots)||[],k=kind(d);
   const sv=d.steps.find(s=>s.id==='video'),stale=sv&&sv.state==='stale';
   const errs=(rep&&rep.errors)||[],warns=(rep&&rep.warnings)||[];
-  const failed=st.state==='failed'||(!d.running&&errs.length);
-  let h='';
-  if(d.running){
-    const p=Math.round(st.pct||0),step=st.step_n>1?`Step ${st.step_i} of ${st.step_n}: ${esc(st.step_label)}`:esc(st.phase||'working');
-    h=`<div class="card"><h1>Making your video…</h1><div class="mute">You can leave this page open. It updates by itself.</div>
-      <div class="bar"><div style="width:${p}%"></div></div>
-      <div class="pct">${p}%</div><div class="mute">${step}${st.eta?' · about '+mmss(st.eta)+' left':''}</div>
-      <div class="row"><button class="btn" data-a="stop">Stop</button></div></div>`;
-  }else if(failed){
+  const poster=d.frames[0]?`style="background-image:url('${frameUrl(d,d.frames[0])}')"`:'';
+  let h=`<div class="head"><h1>${esc(d.name)}</h1><span class="badge ${k}">${KT[k]}</span>${d.total?`<span class="mute">${mmss(d.total)} · ${shots.length} shots</span>`:''}</div>`;
+  if(k==='run'){
+    const p=Math.round(st.pct||0),n=st.step_n||1;
+    const names=n>1?['Voice','Preview','Video'].slice(3-n):[];
+    const steps=n>1?`<div class="steps">${names.map((x,i)=>`<span class="step ${i+1<st.step_i?'done':i+1===st.step_i?'now':''}">${i+1<st.step_i?'&#10003;':i+1} ${x}</span>`).join('')}</div>`:'';
+    h+=`<div class="panel"><div class="phone"><div class="scr dim" ${poster}></div><div class="spin"><i></i></div></div>
+      <div><div class="big-n">${p}%</div><div class="bar"><div style="width:${p}%"></div></div>
+      <div class="mute">${st.eta?'About '+mmss(st.eta)+' left. ':''}${esc(st.phase||'')}${st.note?' · '+esc(st.note):''}</div>${steps}
+      <div class="note">You can leave this page open. It updates by itself.</div>
+      <div class="row"><button class="btn" data-a="stop">Stop</button></div></div></div>`;
+  }else if(k==='bad'){
     const msgs=errs.length?errs:[st.note||'Something went wrong. See Details below.'];
-    h=`<div class="card bad"><h1>Something needs fixing</h1><div class="mute">Ask Claude to fix it, then make the video again.</div>
-      <ul>${msgs.map(e=>`<li>${esc(e)}</li>`).join('')}</ul>
-      <div class="row"><button class="btn main" data-a="copy">Copy for Claude</button><button class="btn" data-a="make">Try again</button></div></div>`;
-  }else if(d.video){
-    h=`<div class="card ok"><div class="hero"><div><video controls playsinline preload="metadata" id="vid" src="/file?f=video&p=${enc(d.id)}&t=${d.video_m}"></video></div>
-      <div><h1>Your video is ready</h1><div class="mute">${esc(d.name)} · ${mmss(d.total)} · ${(d.video_size/1e6).toFixed(1)} MB</div>
-      ${stale?'<div class="note">You changed the story after making this video. Make it again to see the change.</div>':''}
+    h+=`<div class="panel"><div class="phone"><div class="scr dim" ${poster}></div></div>
+      <div><div style="font-size:24px;font-weight:800;letter-spacing:-.4px">Something needs fixing</div><div class="mute">Copy this to Claude and it will fix it. Then press Try again.</div>
+      <ul class="errs">${msgs.map(e=>`<li>${esc(e)}</li>`).join('')}</ul>
+      <div class="row"><button class="btn main" data-a="copy">Copy for Claude</button><button class="btn" data-a="make">Try again</button></div></div></div>`;
+  }else if(k==='ok'){
+    h+=`<div class="panel"><div class="phone"><video controls playsinline preload="metadata" id="vid" ${d.frames[0]?`poster="${frameUrl(d,d.frames[0])}"`:''} src="/file?f=video&p=${enc(d.id)}&t=${d.video_m}"></video></div>
+      <div><div style="font-size:24px;font-weight:800;letter-spacing:-.4px">Your video is ready</div>
+      <div class="mute">${mmss(d.total)} · ${(d.video_size/1e6).toFixed(1)} MB · 720x1280 for Reels</div>
+      ${stale?'<div class="note">You changed the story after making this video. Press Make again to update it.</div>':''}
       ${warns.length?`<div class="note">Heads up: ${warns.map(esc).join(' · ')}</div>`:''}
-      <div class="row"><a class="btn main big" href="/file?f=video&dl=1&p=${enc(d.id)}" download>Download</a>
-      <button class="btn" data-a="folder">Show in folder</button><button class="btn ghost" data-a="make">${stale?'Make again':'Remake'}</button></div></div></div></div>`;
+      <div class="row"><a class="btn main big" href="/file?f=video&dl=1&p=${enc(d.id)}" download>&#8681; Download</a>
+      <button class="btn" data-a="folder">Show in folder</button><button class="btn ghost" data-a="make">${stale?'Make again':'Remake'}</button></div></div></div>`;
   }else{
-    h=`<div class="card empty"><h1>${esc(d.name)}</h1><div class="mute">${shots.length?shots.length+' shots, ready to go.':'Not made yet.'} This records the voice and makes the video${d.total?' (about '+mmss(d.est_video||d.total*3)+')':''}.</div>
-      <div class="row" style="justify-content:center"><button class="btn main big" data-a="make">Make the video</button></div></div>`;
+    h+=`<div class="panel"><div class="phone"><div class="scr" ${poster}></div></div>
+      <div><div style="font-size:24px;font-weight:800;letter-spacing:-.4px">Ready to make</div>
+      <div class="mute">This records the voice, checks the story and renders the video${d.total?' (about '+mmss(d.est_video||d.total*3)+')':''}. You will see the progress here.</div>
+      <div class="row"><button class="btn main big" data-a="make">Make the video</button></div></div></div>`;
   }
   if(shots.length){
-    h+=`<h2>The story, shot by shot</h2><div class="shots">`+shots.map((s,i)=>{
-      const k=String(i).padStart(2,'0')+'-1',has=d.frames.includes(k);
-      return`<div class="shot">${has?`<img loading="lazy" data-n="${k}" src="/file?f=frame&n=${k}&p=${enc(d.id)}&t=${d.frames_m}">`:'<div class="ph"></div>'}<p><b>${i+1}.</b> ${esc(s.line)}</p></div>`}).join('')+`</div>`;
+    h+=`<h2>The story, shot by shot</h2><div class="mute">Click a picture to enlarge it.</div><div class="shots">`+shots.map((s,i)=>{
+      const n=String(i).padStart(2,'0')+'-1',has=d.frames.includes(n);
+      return`<div class="shot"><div class="im" ${has?`data-n="${n}" style="background-image:url('${frameUrl(d,n)}')"`:''}><span class="no">${i+1}</span>${has?'':'&hellip;'}</div><p>${esc(s.line)}</p></div>`}).join('')+`</div>`;
   }
-  h+=`<details><summary>Details</summary><div class="row"><button class="btn" data-a="health">Check install</button><button class="btn" data-a="folder">Show in folder</button></div><pre>${esc(d.log||'(nothing yet)')}</pre></details>`;
+  h+=`<details><summary>Details</summary><div class="row"><button class="btn" data-a="folder">Show in folder</button></div><pre>${esc(d.log||'(nothing yet)')}</pre></details>`;
   return h;
 }
 
 let lastKey='';
 function render(){
   const d=S.d;if(!d)return;
-  const key=JSON.stringify([d.id,d.running,d.status&&[d.status.pct,d.status.state,d.status.eta,d.status.step_i],d.video_m,d.frames_m,d.errors,d.warnings,d.mtime,(d.log||'').length]);
+  const key=JSON.stringify([d.id,d.running,d.status&&[d.status.pct,d.status.state,d.status.eta,d.status.step_i,d.status.phase],d.video_m,d.frames_m,d.errors,d.warnings,d.mtime,(d.log||'').length]);
   if(key===lastKey)return;lastKey=key;
-  const o=$('#vid'),t=o&&o.currentTime,paused=o&&o.paused,open=document.querySelector('details')&&document.querySelector('details').open;
+  const o=$('#vid'),t=o&&o.currentTime,paused=o&&o.paused,op=document.querySelector('details')&&document.querySelector('details').open;
   $('#main').innerHTML=view(d);
   const v=$('#vid');if(v&&t){v.currentTime=t;if(!paused)v.play().catch(()=>{})}
-  if(open)document.querySelector('details').open=true;
+  if(op)document.querySelector('details').open=true;
 }
-function fillPick(){
-  const p=$('#pick'),html=S.list.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}${x.running?' (working…)':''}</option>`).join('');
-  if(p._h!==html){p._h=html;p.innerHTML=html}p.value=S.sel||'';
+function renderList(){
+  const h=S.list.map(x=>{const k=kind(x),th=x.frames[0]?`style="background-image:url('${frameUrl(x,x.frames[0])}')"`:'';
+    const txt=k==='run'?'Working '+Math.round((x.status||{}).pct||0)+'%':KT[k];
+    return`<div class="item ${x.id===S.sel?'on':''}" data-id="${esc(x.id)}"><div class="thumb" ${th}></div><div style="min-width:0"><b>${esc(x.name)}</b><span class="pill"><i class="dot ${k}"></i>${txt}</span></div></div>`}).join('');
+  if($('#list')._h!==h){$('#list')._h=h;$('#list').innerHTML=h}
 }
 async function tick(){
   try{
-    const r=await api('/api/projects');S.list=r.projects;S.root=r.root;
+    const r=await api('/api/projects');S.list=r.projects;
     if(!S.sel){const id=new URLSearchParams(location.hash.slice(1)).get('p');S.sel=S.list.some(x=>x.id===id)?id:(S.list[0]&&S.list[0].id)}
-    fillPick();
-    if(!S.sel){$('#main').innerHTML=`<div class="card empty"><h1>No videos yet</h1><div class="mute">Press <b>+ New video</b> or ask Claude to make one.</div></div>`}
+    renderList();
+    if(!S.sel){$('#main').innerHTML=`<div class="empty"><h1>No videos yet</h1><p class="mute">Press <b>+ New video</b>, or ask Claude to make one.</p></div>`}
     else{S.d=await api('/api/project?p='+enc(S.sel));render()}
   }catch(e){}
   setTimeout(tick,S.d&&S.d.running?1000:4000);
 }
-$('#pick').onchange=e=>{S.sel=e.target.value;S.d=null;lastKey='';location.hash='p='+enc(S.sel)};
 $('#theme').onclick=()=>{const t=document.documentElement.dataset.theme==='dark'?'light':'dark';document.documentElement.dataset.theme=t;localStorage.theme=t};
 document.documentElement.dataset.theme=localStorage.theme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
 $('#new').onclick=async()=>{
   const n=prompt('Name for the new video (for example: coffee)');if(!n)return;
   const r=await api('/api/new?name='+enc(n),1);
   if(!r.ok)return toast(r.message,true);
-  S.sel=r.id;lastKey='';toast('Created. Now ask Claude: "write the story for '+n+'".')};
+  S.sel=r.id;lastKey='';toast('Created. Now ask Claude: "write the story for '+n+'".');tick()};
 document.addEventListener('click',async e=>{
-  const img=e.target.closest('img[data-n]');
-  if(img){$('#lb img').src=img.src;$('#lb').style.display='flex';return}
+  const it=e.target.closest('.item');
+  if(it){S.sel=it.dataset.id;S.d=null;lastKey='';history.replaceState(0,0,'#p='+enc(S.sel));renderList();tick();return}
+  const im=e.target.closest('[data-n]');
+  if(im){$('#lb img').src=frameUrl(S.d,im.dataset.n);$('#lb').style.display='flex';return}
   if(e.target.closest('#lb')){$('#lb').style.display='none';return}
-  const a=e.target.closest('[data-a]');if(!a)return;const act=a.dataset.a,id=enc(S.sel);
-  if(act==='make'){const r=await api(`/api/run?p=${id}&cmd=all`,1);if(!r.ok)toast(r.message,true);lastKey=''}
-  else if(act==='stop'){const r=await api(`/api/stop?p=${id}`,1);toast(r.ok?'Stopped':r.message,!r.ok);lastKey=''}
+  const a=e.target.closest('[data-a]');if(!a)return;e.preventDefault();const act=a.dataset.a,id=enc(S.sel);
+  if(act==='make'){const r=await api(`/api/run?p=${id}&cmd=all`,1);if(!r.ok)toast(r.message,true);lastKey='';tick()}
+  else if(act==='stop'){const r=await api(`/api/stop?p=${id}`,1);toast(r.ok?'Stopped':r.message,!r.ok);lastKey='';tick()}
   else if(act==='folder'){const r=await api(`/api/open?p=${id}&what=${S.d.video?'video':'folder'}`,1);if(!r.ok)toast(r.message,true)}
   else if(act==='copy'){
     const rep=S.d.report,l=rep?rep.errors.map(x=>'- '+x):[];
