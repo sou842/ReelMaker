@@ -25,6 +25,6 @@ Do this before anything else, even if the user only asked you to "understand the
 - Report honestly: say what you verified (check passed, stills looked right) and what you did not (audio, motion).
 
 ## Rules
-- Never run `git push` (or force-push) unless the user explicitly asks for it in that moment. Committing locally is fine.
+- Never run `git push` (or force-push) unless the user explicitly asks for it in that moment. Never run `git commit` either unless the user asks: leave changes uncommitted and say what changed.
 - Do not write generated files into `studio/`, `engine/` or `assets/`; put videos in the user's own folder.
 - Do not use any online service that needs a key or sends the user's text elsewhere; everything here runs locally (the Edge voice option is online and for testing only).

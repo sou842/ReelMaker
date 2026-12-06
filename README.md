@@ -1,42 +1,88 @@
 # ReelMaker
 
-Short vertical (720x1280, 30 fps) stickman story videos from one small story file: narration, characters, effects, sound effects, music and captions.
-Built so an AI assistant (Claude) can make a full video by writing a short story file instead of hundreds of lines of drawing and audio code.
+Make short vertical (9:16) animated stickman story videos from one small text file.
+You write (or ask Claude to write) a **story file**: the narration, who is on screen, what happens. ReelMaker does the rest: offline voice, characters, effects, sound effects, music, lighting, captions and the final MP4 (720x1280, 30 fps, ready for Reels, Shorts and TikTok).
 
-## Fastest way: let Claude set it up
-Clone this repo, open the folder in Claude Code and say **"set it up"** (or just "understand this project").
-Claude reads `.claude/CLAUDE.md`, checks for Python 3.10+ (and offers to install it if missing), runs `studio/setup.py` once (about 5-10 minutes, ~500 MB: packages + offline voice) and tells you when it is ready. You do not run any command yourself.
+It is built so an AI assistant like Claude Code can make a complete video with very little work: a story file is a few dozen lines instead of hundreds of lines of drawing and audio code.
 
-## Install as a Claude Code plugin
+- Everything runs on your computer. No account, no API key, no cloud service.
+- Offline narration (Kokoro voice), word-timed captions, 10 ready characters, 30+ sound effects, music, painted backgrounds.
+- A browser dashboard shows live progress, problems and the finished video.
+
+## Quick start (recommended): let Claude set it up
+1. Install [Claude Code](https://claude.com/claude-code) and clone this repo: `git clone https://github.com/sou842/ReelMaker.git`
+2. Open the folder in Claude Code and say **"set it up"** (or "understand this project").
+3. Claude reads `.claude/CLAUDE.md`, finds Python 3.10+ (and asks before installing it if it is missing), and runs the one-time setup: about 5-10 minutes and ~500 MB (Python packages + the offline voice). You do not type any command.
+4. Then ask: **"Make a ReelMaker video about how coffee was discovered."**
+
+Claude writes the story, checks it, makes a preview, renders the video and opens the dashboard so you can watch progress. A 60-second video takes about 8 minutes to render.
+
+## Install as a Claude Code plugin (use it in any folder)
 ```
 /plugin marketplace add sou842/ReelMaker
 /plugin install reelmaker@reelmaker
 ```
-Then ask Claude: "make a ReelMaker video about how coffee was discovered". The first run sets up Python packages and the offline voice.
+Restart Claude Code, then ask for a video as above. The first run does the same one-time setup.
 
 ## Use without Claude
+Needs Python 3.10 or newer (`python3` on Mac/Linux, `py -3` on Windows if `python` is not found).
 ```
-python studio/setup.py ~/.reelmaker                      # once (use python3 on Mac/Linux; needs Python 3.10+): venv + packages + voice model (prints the python to use)
-python studio/make.py videos/coffee/story.py new         # starter story
-python studio/make.py videos/coffee/story.py voice       # narration + word timings + check
-python studio/make.py videos/coffee/story.py stills      # preview sheet -> out/sheet.png
-python studio/make.py videos/coffee/story.py video       # full mp4
-python studio/make.py videos ui                          # dashboard in the browser (see below)
+python studio/setup.py                                   # once: private environment + packages + voice (checks only: add --check)
+python studio/make.py videos/coffee/story.py new         # write a starter story
+python studio/make.py videos/coffee/story.py voice       # record narration + word timings, then check the story
+python studio/make.py videos/coffee/story.py stills      # preview picture sheet -> videos/coffee/out/sheet.png
+python studio/make.py videos/coffee/story.py video       # render the mp4
 python studio/make.py videos/coffee/story.py all         # voice + preview + video in one go
+python studio/make.py videos ui                          # open the dashboard
 ```
-How to write a story: [studio/GUIDE.md](studio/GUIDE.md). Example: [studio/examples/firecracker/story.py](studio/examples/firecracker/story.py).
+`make.py` finds the ReelMaker environment by itself, so you never activate anything. `python studio/make.py - doctor` checks the install.
 
-**Dashboard:** opens by itself when a video starts. One simple page: pick a video, see a progress bar with time left (and Stop), or a plain list of problems, or the finished video with Download, plus every shot with its narration.
+## What a story looks like
+```python
+from studio import *
+MUSIC = "pentatonic"
+SHOTS = [
+  shot("Today, Bro holds a firecracker a little too long.", "demo_meadow", tail=2.0,
+       zoom=[(0, 1.16), ("long", 1.35)],
+       cast=[guy("bro", 545, [(0, "smug"), ("long+0.5", "ko")], flip=-1,
+                 poses=[(0, "hold", (635, 720)), ("long+0.5", "idle")], soot="long+0.5")],
+       events=[cracker(635, 720, light="holds", boom="long+0.5", text="BOOM")]),
+]
+```
+Events are tied to words in the narration (`"long+0.5"` = half a second after the word "long"). One event brings its own picture, light, shake and sound. The full reference is [studio/GUIDE.md](studio/GUIDE.md); a complete example is [studio/examples/firecracker/story.py](studio/examples/firecracker/story.py).
 
-Testing a new install? Follow [TESTING.md](TESTING.md).
+## The dashboard
+Opens by itself when a video starts (set `REELMAKER_NO_BROWSER=1` to stop that), or run `python studio/make.py videos ui`. One simple page per video:
+- a progress bar with time left and a Stop button while it works,
+- a plain list of problems with **Copy for Claude** when something is wrong,
+- the finished video with Download and Show in folder,
+- every shot with its narration.
 
-## Layout
-- `studio/`: story runtime (`studio.py`), effects (`fx.py`), sound synths (`sfx.py`), music (`music.py`), voice (`tts.py`), background painter (`paint.py`), command (`make.py`), setup, guide, examples, fonts.
-- `skills/reelmaker/` + `.claude-plugin/`: the Claude Code plugin.
-- `engine/`: canvas + camera (`lib.py`), stickguy characters (`stickguy.py`), scene kit (`cast.py`), background painting helpers (`scenery.py`).
-- `assets/backgrounds/`: background images (`NAME.png`, optional `NAME_fg.png` foreground layer).
+It only listens on your own computer (127.0.0.1).
+
+## Requirements
+- Windows, macOS or Linux, about 2 GB free disk space, internet for the one-time setup only.
+- Python 3.10+ (packages are installed into a private environment in `~/.reelmaker`; nothing touches your system Python).
+- Tested on Windows so far; Mac and Linux are expected to work and are being tested.
+
+## Folders
+- `studio/`: story runtime, effects, sounds, music, offline voice, background painter, `make.py`, setup, dashboard, guide, example, fonts.
+- `engine/`: canvas and camera, stickman characters, scene kit, background helpers.
+- `skills/reelmaker/` + `.claude-plugin/`: the Claude Code plugin. `.claude/CLAUDE.md`: instructions Claude follows in this repo.
+- `assets/backgrounds/`: background images. Your own videos go in their own folder (for example `videos/NAME/`), never inside `studio/`.
+
+## Testing a new install
+Follow [TESTING.md](TESTING.md) (30-45 minutes, includes questions to send back).
+
+## Troubleshooting
+- **"python not found"**: try `python3` or `py -3`, or install Python 3.10+ from python.org.
+- **Setup failed**: read the last lines it printed. Usually the internet; on Debian/Ubuntu run `sudo apt install python3-venv python3-pip`. Then run setup again.
+- **Check everything**: `python studio/setup.py --check` and `python studio/make.py - doctor`.
+- **A step looks stuck**: `python studio/make.py videos/NAME/story.py status`, or open the dashboard.
+- **Problems in a story**: `voice` or `check` lists each one in plain words; fix them and run again.
 
 ## Known limits
-- Voice: Kokoro-82M (Apache-2.0) offline by default. `VOICE_ENGINE = "edge"` uses Microsoft Edge TTS, for testing only (not for commercial use).
-- Fonts: Comic Neue and Anton (SIL Open Font License, in studio/fonts).
-- Characters face the front only; tested on Windows so far.
+- Characters face the front only (no side view yet).
+- Narration is the offline Kokoro-82M voice (Apache-2.0). `VOICE_ENGINE = "edge"` uses Microsoft Edge TTS online, for testing only, not for commercial use.
+- Fonts: Comic Neue and Anton (SIL Open Font License, in `studio/fonts`).
+- Audio quality and motion are checked by measurements and still pictures; listen to and watch the result before you publish.

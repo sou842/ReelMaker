@@ -258,7 +258,8 @@ def open_dashboard(path):
             env = dict(os.environ, REELMAKER_NO_BROWSER="1", REELMAKER_REEXEC="1")
             subprocess.Popen([sys.executable, os.path.abspath(__file__), root, "ui"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                              stdin=subprocess.DEVNULL, env=env, **kw)
-            for _ in range(30):
+            t_end = time.time() + 8
+            while time.time() < t_end and not port:
                 time.sleep(.3)
                 for p in range(8765, 8785):
                     try:

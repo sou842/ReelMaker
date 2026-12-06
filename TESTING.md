@@ -37,7 +37,7 @@ It ends with a line `PYTHON: <path>`. Use that path instead of `python` below:
 <PYTHON> studio/make.py videos/test/story.py voice
 <PYTHON> studio/make.py videos ui
 ```
-The last command opens the dashboard. Click **Make video** and watch the progress bar.
+The last command opens the dashboard. Click **Make the video** and watch the progress bar.
 
 ## Please write down and send back
 | Question | Your answer |
