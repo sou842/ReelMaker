@@ -10,7 +10,7 @@ guy(cv, x, gy, h, t, mood="smug", P=None, char="tika", flip=1, pockets=(0,0), **
   hands  : optional dict side(-1/1) -> world target point for that hand (2-bone IK), e.g. to hold a leash
 Face: moods in MOODS; any face key can be overridden per frame (lid, look, browL, browR, mouth, eye, sweat, tear, blush)."""
 import math
-from lib import INK, rot, clamp, pose as _pose
+from lib import INK, rot, clamp, lerp, pose as _pose
 
 WHITE = (252, 252, 250)
 HSHADE = (229, 230, 234)
@@ -170,15 +170,18 @@ def guy(cv, x, gy, h, t, mood="smug", P=None, char="tika", flip=1, pockets=(0, 0
         if pk:
             tgt = (sd * .066 * s, .06 * s)
             e, hd = _ik(spw, tgt, LU * s, LF * s, -sd)
-        elif hands and sd in hands:
-            wx, wy = hands[sd]
-            tgt = ((wx - hipx) * flip, wy - hipy)
-            e, hd = _ik(spw, tgt, LU * s, LF * s, -sd if tgt[1] > spw[1] else sd)
         else:
             a1, a2 = P[k]
             e = (spw[0] + math.sin(math.radians(a1)) * sd * LU * s, spw[1] + math.cos(math.radians(a1)) * LU * s)
             a3 = a1 + a2
             hd = (e[0] + math.sin(math.radians(a3)) * sd * LF * s, e[1] + math.cos(math.radians(a3)) * LF * s)
+            if hands and sd in hands:
+                wx, wy = hands[sd]
+                tgt = ((wx - hipx) * flip, wy - hipy)
+                e2, hd2 = _ik(spw, tgt, LU * s, LF * s, -sd if tgt[1] > spw[1] else sd)
+                w = P.get("ikw", {}).get(sd, 1.0)          # 1 = hand on its target, 0 = plain pose angles (used while blending)
+                e = (lerp(e[0], e2[0], w), lerp(e[1], e2[1], w))
+                hd = (lerp(hd[0], hd2[0], w), lerp(hd[1], hd2[1], w))
         arms[sd] = (spw, e, hd, pk)
 
     # shorts: one polygon, legs hang from it

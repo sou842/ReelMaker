@@ -20,6 +20,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.join(HERE, "..")
 sys.path.insert(0, os.path.join(ROOT, "engine"))
 from scenery import W, H, grad, glow, ridge, clouds, _rng, shade, palm as _palm  # noqa: E402
+sys.path.insert(0, HERE)
+import style as ST  # noqa: E402
+import kit_home as KH  # noqa: E402
+import kit_study as KS  # noqa: E402
 
 OUT = os.path.join(ROOT, "assets", "backgrounds")
 OL = (28, 22, 24)
@@ -45,6 +49,10 @@ INDOOR = {  # wall, wall2 (lower band), floor kind, default furniture
     "room": ((236, 214, 180), (196, 150, 110), "floor_wood", [("window", 150), ("shelf", 560), ("picture", 360), ("plant", 60), ("lamp_floor", 660)]),
     "cafe": ((120, 74, 56), (70, 44, 36), "floor_tiles", [("window", 140), ("menu", 470), ("counter", 600), ("table", 120), ("lamp_hang", 260), ("lamp_hang", 460)]),
     "shop": ((230, 220, 196), (150, 120, 90), "floor_wood", [("shelf", 110), ("shelf", 620), ("sign", 360), ("counter", 360), ("lamp_hang", 360)]),
+    "apartment": ((234, 226, 204), (222, 212, 186), "floor_wood", [("kitchen_run", 150, .66), ("cabinets_up", 150, .66), ("pendant", 270, .9),
+                                                                    ("door", 395, .78), ("frame_art", 395, .55), ("wshelf", 610, .8), ("fridge", 612, .86)]),
+    "bedroom": ((26, 36, 72), (22, 30, 60), "floor_wood", [("bed", 100, .9), ("corkboard", 150), ("window", 575, .8), ("chair_back", 360), ("bin", 650, .8), ("desk_top", 360)]),
+    "study": ((126, 150, 166), (110, 134, 150), "floor_wood", [("corkboard", 120), ("window", 575, .8), ("chair_back", 360), ("bin", 650, .8), ("desk_top", 360)]),
     "lab": ((200, 222, 226), (120, 150, 160), "floor_tiles", [("board", 360), ("shelf", 610), ("bench", 120), ("lamp_hang", 360)]),
     "classroom": ((222, 214, 170), (140, 110, 80), "floor_wood", [("board", 360), ("window", 90), ("window", 630), ("desk", 140), ("desk", 580)]),
     "temple": ((150, 44, 40), (90, 28, 30), "floor_stone", [("column", 70), ("column", 650), ("banner", 230), ("banner", 490), ("throne", 360), ("lantern", 150), ("lantern", 570)]),
@@ -374,6 +382,12 @@ OUT_ITEMS = dict(tree=it_tree, pine=it_pine, bush=it_bush, rock=it_rock, palm=it
 # ---------------------------------------------------------------- indoor
 def draw_indoor(im, kind, pal, seed):
     wall, low, floor, furn = INDOOR[kind]
+    if kind == "apartment":
+        KH.draw_apartment(im, pal, seed, GL, W, H, C, fill_rect)
+        return furn
+    if kind in ("bedroom", "study"):
+        KS.draw_study(im, pal, seed, GL, W, H, C, fill_rect, kind == "bedroom")
+        return furn
     wall, low = C(pal.get("wall", wall)), C(pal.get("wall2", low))
     fill_rect(im, [0, 0, W, GL], mix(wall, OL, .18), wall)
     d = ImageDraw.Draw(im)
@@ -582,7 +596,9 @@ def in_lantern(d, im, bx, by, s, seed):
 IN_ITEMS = dict(shelf=in_shelf, table=in_table, counter=in_counter, bench=in_bench, desk=in_desk, picture=in_picture,
                 board=in_board, menu=in_menu, door=in_door, plant=in_plant, lamp_floor=in_lamp_floor, lamp_hang=in_lamp_hang,
                 column=in_column, banner=in_banner, throne=in_throne, arch=in_arch, lantern=in_lantern)
-WALL_ITEMS = {"window", "picture", "board", "menu", "lamp_hang", "banner", "column", "arch", "lantern"}   # drawn first
+IN_ITEMS.update(KH.HOME_ITEMS)
+IN_ITEMS.update(KS.STUDY_ITEMS)
+WALL_ITEMS = KH.HOME_WALL | KS.STUDY_WALL | {"window", "picture", "board", "menu", "lamp_hang", "banner", "column", "arch", "lantern"}   # drawn first
 
 
 # ---------------------------------------------------------------- foreground layer
@@ -612,6 +628,8 @@ def draw_fg(kind, nite, seed):
             d.polygon([(cx - 200, H), (cx - 120, H - 160), (cx + 10, H - 200), (cx + 160, H)], fill=(90, 86, 90, 255), outline=OL + (255,))
     elif kind == "plants":  # indoor potted plant corner
         in_plant(d, fg, 70, H - 10, 1.6, seed)
+    elif kind == "deskfront":
+        return KS.desk_front_fg(W, H, nite)
     elif kind == "snow":
         for _ in range(140):
             x, y, rr = r.randint(0, W), r.randint(0, H), 2 + r.rand() * 5
@@ -626,7 +644,7 @@ def paint(name, spec=None):
     pal = spec.get("palette", {})
     sky = spec.get("sky", "day")
     indoor = spec.get("indoor")
-    nite = sky == "night" or spec.get("dark", False)
+    nite = sky == "night" or spec.get("dark", False) or indoor == "bedroom"
     im = Image.new("RGBA", (W, H), (0, 0, 0, 255))
     items = list(spec.get("items", []))
     if indoor:
@@ -641,7 +659,8 @@ def paint(name, spec=None):
         draw_sky(im, sky if sky in SKIES else "day", pal, seed)
         draw_far(im, spec.get("far", "hills"), sky, pal, seed)
         draw_ground(im, spec.get("ground", "grass"), pal, seed)
-    items.sort(key=lambda it: 0 if it[0] in WALL_ITEMS else 1)
+    items.sort(key=lambda it: 0 if it[0] in WALL_ITEMS else 1 if it[0] in KH.HOME_FLOOR else 2)
+    painted = spec.get("look", "painted") != "flat"
     for n, it in enumerate(items):
         kind = it[0]
         d = ImageDraw.Draw(im)
@@ -651,16 +670,35 @@ def paint(name, spec=None):
         x = it[1] * S
         s = it[2] if len(it) > 2 else 1.0
         by = GL + 30
+        if painted:                       # draw the item on its own layer so it can throw a soft shadow first
+            lay = L()
+            dd = ImageDraw.Draw(lay)
+        else:
+            lay, dd = im, d
         if kind == "window":
-            in_window(d, im, x, by, s, indoor, seed + n, "night" if nite else ("day" if sky not in SKIES else sky))
+            in_window(dd, lay, x, by, s, indoor, seed + n, "night" if nite else ("day" if sky not in SKIES else sky))
         elif kind in IN_ITEMS:
-            IN_ITEMS[kind](d, im, x, by, s, seed + n)
+            IN_ITEMS[kind](dd, lay, x, by, s, seed + n)
         elif kind in OUT_ITEMS:
-            OUT_ITEMS[kind](d, im, x, by, s, nite, seed + n)
+            OUT_ITEMS[kind](dd, lay, x, by, s, nite, seed + n)
         else:
             raise ValueError("unknown item %r; outdoor: %s; indoor: %s" % (kind, sorted(OUT_ITEMS) + ["fence"], sorted(IN_ITEMS) + ["window"]))
+        if painted:
+            mask = lay.getchannel("A").point(lambda v: 255 if v > 200 else 0)
+            box = mask.getbbox()
+            if box and kind not in KH.HOME_FLOOR:
+                if kind in WALL_ITEMS:
+                    ST.drop_shadow(im, mask, off=(16, 12), blur=11, op=.26)           # thrown on the wall
+                else:
+                    ST.drop_shadow(im, mask, off=(26, 10), blur=16, op=.22)
+                    ST.contact_shadow(im, (box[0], box[2], min(box[3], by + 8)), op=.42)   # where it touches the floor
+            im.alpha_composite(lay)
     if indoor and nite:
-        im.alpha_composite(Image.new("RGBA", (W, H), (20, 20, 60, 90)))
+        im.alpha_composite(Image.new("RGBA", (W, H), (20, 20, 60, int(spec.get("dim", 90)))))
+    if painted:                           # hand-drawn wobble, uneven paint, muted colours
+        im = ST.wobble(im, amp=2.0, seed=seed)
+        im = ST.texturize(im, amt=.06, grain=.5, seed=seed)
+        im = ST.grade(im, sat=.92, warm=.03).convert("RGBA")
     out = shade(im, spec.get("vignette", 60))
     os.makedirs(OUT, exist_ok=True)
     path = os.path.join(OUT, name + ".png")
@@ -668,8 +706,11 @@ def paint(name, spec=None):
     fgk = spec.get("fg", "none")
     fg = draw_fg(fgk, nite, seed)
     fgp = os.path.join(OUT, name + "_fg.png")
+    parp = os.path.join(OUT, name + "_fg.par")
     if fg is not None:
         fg.save(fgp)
+        with open(parp, "w") as fh:
+            fh.write("1.0" if fgk == "deskfront" else "1.15")          # desk front must stay glued to the world
     elif os.path.exists(fgp) and name.startswith("demo_"):
         os.remove(fgp)
     print("wrote", path, "(+fg)" if fg is not None else "")

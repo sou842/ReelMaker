@@ -16,6 +16,7 @@
 !/engine/cast.py
 !/engine/stickguy.py
 !/engine/scenery.py
+!/engine/motion.py
 !/assets/
 /assets/*
 !/assets/backgrounds/

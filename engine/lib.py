@@ -98,6 +98,7 @@ class Cv:
         self.boil = int(t * 8)
         self.t = t
         self.loc = None
+        self.rotl = None
 
     def cam(self, cx=W / 2, cy=H / 2, z=1.0, shake=0.0):
         self.cx, self.cy, self.z = cx, cy, z
@@ -113,10 +114,21 @@ class Cv:
     def unsquash(self):
         self.loc = None
 
+    def spin(self, ax, ay, deg):
+        """rotate everything drawn next about world point (ax,ay), clockwise on screen; call unspin() to end"""
+        self.rotl = (ax, ay, math.cos(math.radians(deg)), math.sin(math.radians(deg)))
+
+    def unspin(self):
+        self.rotl = None
+
     def P(self, x, y):
         if self.loc:
             ax, ay, sx, sy = self.loc
             x, y = ax + (x - ax) * sx, ay + (y - ay) * sy
+        if self.rotl:
+            ax, ay, c, s = self.rotl
+            dx, dy = x - ax, y - ay
+            x, y = ax + dx * c - dy * s, ay + dx * s + dy * c
         return ((x - self.cx) * self.z + W / 2 + self.shk[0]) * SS, ((y - self.cy) * self.z + H / 2 + self.shk[1]) * SS
 
     def wob(self, x, y, a=1.3):

@@ -12,7 +12,10 @@ import numpy as np
 from fx import *
 import fx as FX
 import sfx as SX
+import motion as MO
+from cast import mood_at, impact, dizzy_stars
 from stickguy import MOODS
+from evbase import Ev
 
 PAD = .75
 NIGHT_TINT, DAY_TINT = (.62, .66, 1.0), (.5, .58, 1.0)
@@ -93,6 +96,9 @@ def _pose(name, x, gy, h, t, arg=None, flip=1):
         P, hd = pose(), {1: (x + flip * .30 * h, gy - .52 * h)}
     elif name == "hips":
         P, hd = pose(), {-1: (x - .13 * h, gy - .45 * h), 1: (x + .13 * h, gy - .45 * h)}
+    elif name == "type":                      # both hands on the desk around arg = (x, y), fingers jittering
+        ax, ay = tuple(arg(t) if callable(arg) else arg)
+        P, hd = pose(), {-1: (ax - 36, ay + 3 * math.sin(t * 19)), 1: (ax + 36, ay + 3 * math.sin(t * 19 + 2.1))}
     elif name == "hold":                      # arg = (x, y) world point for the right hand
         P, hd = pose(armL=(20, 20)), {1: tuple(arg(t) if callable(arg) else arg)}
     else:
@@ -100,16 +106,17 @@ def _pose(name, x, gy, h, t, arg=None, flip=1):
     return P, hd
 
 
-POSES = "idle cheer point_up point thumbsup ears panic brace facepalm shrug wave think drink eat offer hips hold".split()
+POSES = "idle cheer point_up point thumbsup ears panic brace facepalm shrug wave think drink eat offer hips hold type".split()
 
 
 # ================================================================ story building blocks (used by story files)
 class Guy:
     def __init__(self, who, x, moods="smug", poses=(), jumps=(), flip=1, walk=None, soot=None, hat_off=None, look=None,
-                 h=HC, seed=None, run=False, outfit=None, vibrate=None):
+                 h=HC, seed=None, run=False, outfit=None, vibrate=None, hits=(), sit=0):
         self.who, self.x, self.moods, self.poses, self.jumps = who, x, moods, list(poses), list(jumps)
         self.flip, self.walk, self.soot, self.hat_off, self.look, self.h, self.run = flip, walk, soot, hat_off, look, h, run
-        self.seed, self.outfit, self.vibrate = seed, outfit, vibrate
+        self.seed, self.outfit, self.vibrate, self.hits = seed, outfit, vibrate, list(hits)
+        self.sit = sit
 
     def resolve(self, T, errs, where):
         w = "%s %s" % (where, self.who)
@@ -119,39 +126,93 @@ class Guy:
         for _, m in seq:
             if m not in MOODS:
                 errs.append("%s: unknown mood '%s'" % (w, m))
-        self._seq = seq
+        self._seq = list(seq)
         self._poses = []
         for p in self.poses:
             tm, name = p[0], p[1]
             if name not in POSES:
                 errs.append("%s: unknown pose '%s' (have: %s)" % (w, name, " ".join(POSES)))
             self._poses.append((T(tm, w), name, p[2] if len(p) > 2 else None))
+        self._poses.sort(key=lambda q: q[0])
         self._jumps = [(T(j[0], w), j[1]) if isinstance(j, tuple) else (T(j, w), 90) for j in self.jumps]
         self._walk = [(T(a, w), x) for a, x in self.walk] if self.walk else None
+        self._W = None
+        if self._walk:
+            (t0, x0), (t1, x1) = self._walk[0], self._walk[-1]
+            self._W = MO.Walk(t0, x0, t1, x1, self.h, self.run)
         self._soot = T(self.soot, w)
         self._hat = T(self.hat_off, w)
         v = self.vibrate
         self._vib = None if v is None else ((T(v[0], w), T(v[1], w)) if isinstance(v, (tuple, list)) else (T(v, w), 1e9))
+        self._hits = []
+        for hh in self.hits:
+            th, kind = T(hh[0], w), hh[1]
+            o = hh[2] if len(hh) > 2 else {}
+            if kind not in MO.HIT_KINDS:
+                errs.append("%s: unknown hit '%s' (have: %s)" % (w, kind, " ".join(MO.HIT_KINDS)))
+                continue
+            d = o.get("dir", -self.flip)
+            d = {"left": -1, "right": 1}.get(d, d)
+            ho = MO.Hit(th, kind, 1 if d >= 0 else -1, o.get("force", 1.0), T(o.get("get_up"), w), self.h)
+            self._hits.append(ho)
+            back = mood_at(ho.end() + .3, seq)
+            if kind == "knock":
+                ex = [(th, "pain"), (th + ho.t1, "ko")] + ([(ho.get_up, "dizzy"), (ho.get_up + 1.2, back)] if ho.get_up is not None else [])
+            elif kind == "bonk":
+                ex = [(th, "pain"), (th + .25, "dizzy"), (th + 1.3, back)]
+            else:
+                ex = [(th, "shock"), (th + .62, "dizzy"), (th + 1.5, back)]
+            self._seq = [q for q in self._seq if not (th <= q[0] <= ho.end())] + ex
+        self._seq.sort(key=lambda q: q[0])
+
+    # ---- pose with smooth switching
+    def _base(self, t, x, flip):
+        name, arg, tm, prev = "idle", None, None, ("idle", None)
+        for (tq, nm, a) in self._poses:
+            if t >= tq:
+                prev, (name, arg), tm = (name, arg), (nm, a), tq
+        cur = _pose(name, x, GY, self.h, t, arg, flip)
+        if tm is None:
+            return cur
+        return MO.blend_pose(_pose(prev[0], x, GY, self.h, t, prev[1], flip), cur, t - tm)
+
+    def shake(self, t):
+        return sum(h.shake(t) for h in self._hits)
+
+    def sounds(self):
+        from sfx import thud, bonk, boing
+        fn = dict(thud=thud, bonk=bonk, boing=boing)
+        out = []
+        for h in self._hits:
+            out += [(tt, fn[n](), g) for tt, n, g in h.sounds()]
+        for tj, hj in self._jumps:
+            out.append((tj + .5, thud(170, .22), .3))
+        return out
 
     def draw(self, cv, t, idx):
-        x, flip, P, hd, moving = self.x, self.flip, None, None, False
-        if self._walk:
-            (t0, x0), (t1, x1) = self._walk[0], self._walk[-1]
-            k = clamp((t - t0) / max(1e-6, t1 - t0))
-            x = lerp(x0, x1, k)
-            moving = 0 < k < 1
-            if moving:
-                flip = 1 if x1 >= x0 else -1
-                cyc = run_cycle(t, 9.8) if self.run else walk_cycle(t, 7.0)
-                P = pose(**cyc, lean=(8 if self.run else 3) * flip)
-        if P is None:
-            name, arg = "idle", None
-            for (tm, nm, a) in self._poses:
-                if t >= tm:
-                    name, arg = nm, a
-            P, hd = _pose(name, x, GY, self.h, t, arg, flip)
+        x, flip, moving = self.x, self.flip, False
+        W_ = self._W
+        if W_:
+            x = W_.x(t)
+            if t >= W_.t0:
+                flip = W_.sign
+            moving = W_.moving(t)
+        P, hd = self._base(t, x, flip)
+        if moving:
+            P, hd = W_.pose(t, pose()), None
+        # jump: crouch, stretch, land
+        sx_ = sy_ = 1.0
+        lift = 0.0
+        js = None
+        for tj, hj in self._jumps:
+            js = MO.jump_state(t, tj, hj)
+            if js:
+                break
         P = dict(P)
-        P["bob"] = P.get("bob", 0) + sum(FX.jump(t, tj, .5, hj) for tj, hj in self._jumps)
+        if js and not moving:
+            P = MO.jump_pose(P, js)
+            lift, sx_, sy_ = js["lift"], js["sx"], js["sy"]
+            P["bob"] = P.get("bob", 0) - lift
         if self._vib and self._vib[0] <= t < self._vib[1]:
             P["shake"] = max(P.get("shake", 0), 6)
             x += math.sin(t * 90) * 4
@@ -165,32 +226,81 @@ class Guy:
             kw["outfit"] = o
         if self.look:
             kw["look"] = self.look
-        actor(cv, self.who, x, GY, t, self._seq, P, h=self.h, flip=flip, hands=hd, seed=self.seed if self.seed is not None else idx * 3 + 1,
-              sway=0 if moving else 1, **kw)
+        seed = self.seed if self.seed is not None else idx * 3 + 1
+        sway = 0 if moving else 1
+        hs = None
+        for ho in self._hits:
+            hs = ho.state(t)
+            if hs:
+                break
+        if hs:
+            self._draw_hit(cv, t, x, flip, P, hd, hs, ho, seed, kw)
+            return
+        if sy_ != 1.0:
+            cv.squash(x, GY - lift, sx_, sy_)
+        actor(cv, self.who, x, GY + self.sit, t, self._seq, P, h=self.h, flip=flip, hands=hd, seed=seed, sway=sway, **({'shadow': False} if self.sit else {}), **kw)
+        cv.unsquash()
+        if js and js["lift"] == 0 and js["air"] == 0 and js["back"] == 0:        # landing dust
+            u = t - (js_land(self._jumps, t))
+            if 0 <= u < .45:
+                k = u / .45
+                for sd in (-1, 1):
+                    for j, (dx, r0) in enumerate(((50, 16), (95, 12), (140, 9))):
+                        px = x + sd * (dx + 110 * k * (1 + j * .3)) * self.h / 520
+                        cv.dot(px, GY - 8 - 30 * k * (1 + j * .2), r0 * (1 - k * .5) * self.h / 520 * (1 + 1.4 * k), (226, 214, 190))
+
+    def _draw_hit(self, cv, t, x, flip, P, hd, hs, ho, seed, kw):
+        h = self.h
+        xc = x + hs["dx"]
+        ang, lift = hs["ang"], hs["lift"]
+        cmh = ho.cm_height(ang) if ho.kind == "knock" else .4 * h
+        cy = GY - cmh - lift                                  # centre-of-mass height on screen
+        lying = clamp(abs(ang) / 95.0)
+        cv.shadow(xc, GY + 3, (.2 + .12 * lying) * h / (1 + lift / 300.0), .026 * h, .3)
+        P = dict(P)
+        if ho.kind == "knock":
+            u = hs["age"]
+            if u < ho.t1 and not (ho.get_up is not None and t > ho.get_up):
+                f = 25 * math.sin(t * 28)
+                P.update(armL=(120 + f, 30), armR=(120 - f, 30), legL=(24, 30), legR=(24, 30))
+            elif ho.get_up is None or t <= ho.get_up:
+                P.update(armL=(65, 15), armR=(65, 15), legL=(14, 8), legR=(14, 8))
+            hd = None
+        elif ho.kind == "bonk" and hs["age"] > .09:
+            P, hd = _pose("ears", xc, GY, h, t)
+            P = dict(P)
+        else:
+            hd = None
+        seq = self._seq
+        gy_draw = cy + .4 * h                                 # draw upright with the body centre at cy
+        if ho.kind == "knock":
+            cv.squash(xc, cy, hs["sx"], hs["sy"])
+            cv.spin(xc, cy, ang)
+            actor(cv, self.who, xc, gy_draw, t, seq, P, h=h, flip=flip, hands=hd, seed=seed, sway=0, shadow=False, **kw)
+            cv.unspin()
+        else:
+            cv.squash(xc, GY, hs["sx"], hs["sy"])
+            cv.spin(xc, GY, ang)
+            actor(cv, self.who, xc, GY - lift, t, seq, P, h=h, flip=flip, hands=hd, seed=seed, sway=0, shadow=False, **kw)
+            cv.unspin()
+        cv.unsquash()
+        impact(cv, xc, GY - .6 * h, t, ho.th, r=95 * ho.f)
+        if hs["stars"]:
+            dizzy_stars(cv, xc, GY - 1.02 * h * hs["sy"] - lift, t, rx=.14 * h)
+
+
+def js_land(jumps, t):
+    """touchdown time of the jump that is landing at time t"""
+    for tj, hj in jumps:
+        if tj + .5 <= t <= tj + .5 + MO.LAND:
+            return tj + .5
+    return 1e9
 
 
 def guy(who, x, moods="smug", **kw):
     """a character. moods = "happy" or [(time, mood), ...]; poses=[(time, name[, arg])]; jumps=[time or (time, height)];
-    walk=[(time, x0), (time, x1)]; soot=time (burnt face); hat_off=time; flip=-1 faces left; look=(dx, dy)"""
+    walk=[(time, x0), (time, x1)]; sit=pixels (lowers him behind a desk); soot=time (burnt face); hat_off=time; flip=-1 faces left; look=(dx, dy)"""
     return Guy(who, x, moods, **kw)
-
-
-class Ev:
-    """one event. Subclasses override any of: back(cv,t) front(cv,t) bright(cv,t) top(cv,t) lights(t) shake(t) sounds() dips()"""
-    times = ()          # names of time attributes to resolve
-
-    def resolve(self, T, where):
-        for a in self.times:
-            setattr(self, a, T(getattr(self, a), "(%s)" % type(self).__name__.lower()))
-
-    def back(self, cv, t): pass
-    def front(self, cv, t): pass
-    def bright(self, cv, t): pass
-    def top(self, cv, t): pass
-    def lights(self, t): return []
-    def shake(self, t): return 0.0
-    def sounds(self): return []      # [(local time, array, gain)]
-    def dips(self): return []        # local times where the music dips
 
 
 class boom(Ev):
@@ -465,14 +575,16 @@ class custom(Ev):
 
 
 class Shot:
-    def __init__(self, line, bg, cast=(), events=(), zoom=1.25, camx=360, amb=1.0, night=False, tail=.6, fg=True):
+    def __init__(self, line, bg, cast=(), events=(), zoom=1.25, camx=360, amb=1.0, night=False, tail=.6, fg=True, cam=None):
         self.line, self.bg, self.cast, self.events = line, bg, list(cast), list(events)
-        self.zoom, self.camx, self.amb, self.night, self.tail, self.fg = zoom, camx, amb, night, tail, fg
+        self.zoom, self.camx, self.amb, self.night, self.tail, self.fg, self.cam = zoom, camx, amb, night, tail, fg, cam
 
 
 def shot(line, bg, cast=(), events=(), **kw):
     """one narration line = one shot. zoom = 1.25 or [(time, zoom), ...]; camx = x or [(time, x)];
-    amb < 1 darkens (night=True gives blue night tint); tail = extra seconds after the last word"""
+    amb < 1 darkens (night=True gives blue night tint); tail = extra seconds after the last word.
+    cam = [(time, zoom, x, y[, how]), ...] camera cuts and moves: y = world y at the screen centre (None = keep the ground in
+    place; a desk close-up is about y 800); how = "cut" (default, jumps) or seconds (eases there over that long)"""
     return Shot(line, bg, cast, events, **kw)
 
 
@@ -544,6 +656,17 @@ class Story:
             s._fg = bool(s.fg and s.bg and self.bg_file(s.bg + "_fg"))
             s._zoom = [(T(a, where + " zoom"), z) for a, z in s.zoom] if isinstance(s.zoom, (list, tuple)) else [(0, s.zoom)]
             s._camx = [(T(a, where + " camx"), x) for a, x in s.camx] if isinstance(s.camx, (list, tuple)) else [(0, s.camx)]
+            s._cam = None
+            if s.cam:
+                ks = []
+                for k in s.cam:
+                    how = k[4] if len(k) > 4 else "cut"
+                    if how != "cut" and not isinstance(how, (int, float)):
+                        errs.append("%s: cam how must be \"cut\" or seconds, got %r" % (where, how))
+                        how = "cut"
+                    ks.append((T(k[0], where + " cam"), k[1], k[2], k[3] if len(k) > 3 else None, how))
+                ks.sort(key=lambda q: q[0])
+                s._cam = ks
             for g in s.cast:
                 g.resolve(T, errs, where)
             for e in s.events:
@@ -558,6 +681,27 @@ class Story:
         self._camera_warnings()
         self.ready = True
 
+    def _view(self, s, t):
+        """camera at time t -> (zoom, x, y centre)"""
+        z = key(s._zoom, t) if len(s._zoom) > 1 else s._zoom[0][1]
+        x = key(s._camx, t) if len(s._camx) > 1 else s._camx[0][1]
+        cy = GY - (1000 - 640) / z
+        if s._cam:
+            cur = (z, x, cy)
+            for k in s._cam:
+                if t < k[0]:
+                    break
+                tgt = (k[1], k[2], k[3] if k[3] is not None else GY - 360 / k[1])
+                if k[4] == "cut" or t >= k[0] + k[4]:
+                    cur = tgt
+                else:
+                    u = clamp((t - k[0]) / k[4])
+                    u = u * u * (3 - 2 * u)
+                    cur = tuple(lerp(a, b, u) for a, b in zip(cur, tgt))
+                    break
+            z, x, cy = cur
+        return z, x, cy
+
     def _camera_warnings(self):
         """warn when the camera pushes a character's body off screen"""
         for i, s in enumerate(self.shots):
@@ -566,8 +710,9 @@ class Story:
                 n = int(self.LEN[i] / .25) + 1
                 for k in range(n):
                     t = k * .25
-                    z = key(s._zoom, t) if len(s._zoom) > 1 else s._zoom[0][1]
-                    cx = key(s._camx, t) if len(s._camx) > 1 else s._camx[0][1]
+                    z, cx, cyy = self._view(s, t)
+                    if s._cam and abs(cyy - (GY - 360 / z)) > 40:
+                        continue                                  # close-up on purpose
                     x = g.x
                     if g._walk:
                         (t0, x0), (t1, x1) = g._walk[0], g._walk[-1]
@@ -601,10 +746,9 @@ class Story:
     def draw_shot(self, i, cv, t):
         s = self.shots[i]
         evs = s.events
-        shk = sum(e.shake(t) for e in evs)
-        z = key(s._zoom, t) if len(s._zoom) > 1 else s._zoom[0][1]
-        x = key(s._camx, t) if len(s._camx) > 1 else s._camx[0][1]
-        cv.cam(x, GY - (1000 - 640) / z, z, shake=shk)
+        shk = sum(e.shake(t) for e in evs) + sum(g.shake(t) for g in s.cast if hasattr(g, 'shake'))
+        z, x, cy = self._view(s, t)
+        cv.cam(x, cy, z, shake=shk)
         if s.bg:
             self._preload_bg(s.bg)
             bg(cv, s.bg)
@@ -617,7 +761,8 @@ class Story:
         for e in evs: e.bright(cv, t)
         if s._fg:
             self._preload_bg(s.bg + "_fg")
-            fg(cv, s.bg, par=1.15)
+            pf = self.bg_file(s.bg + "_fg")[:-4] + ".par"
+            fg(cv, s.bg, par=float(open(pf).read()) if os.path.exists(pf) else 1.15)
         for e in evs: e.top(cv, t)
 
     def frame(self, tg):
@@ -658,6 +803,9 @@ class Story:
                 for (lt, x, g) in e.sounds():
                     SX.add(sfx_, self.STARTS[i] + lt, x, g)
                 dips += [self.STARTS[i] + d for d in e.dips()]
+            for g in s.cast:
+                for (lt, x, gn) in g.sounds():
+                    SX.add(sfx_, self.STARTS[i] + lt, x, gn)
         mus = getattr(MU, self.music)(N, self.TOTAL)
         dip = np.ones(N)
         for tb in dips:
@@ -951,12 +1099,16 @@ def draw_prop(cv, kind, x, y, s=1.0, t=0.0, rot_=0.0, col=None, n=6, label_=None
 class prop(Ev):
     """an object. kind: cup mug bush basket book phone moneybag coin sign rock box bottle bowl berry bomb lightbulb scroll sword apple letter.
     (x, y) = bottom-centre. t = appears (pops in), until = disappears. fly=[(time, (x, y), arc_height), ...] moves it (throws, drops).
-    spin = degrees per second while flying. n = berries count (bush/basket). label = text on sign/box. layer back|front"""
+    spin = degrees per second while flying. n = berries count (bush/basket). label = text on sign/box. layer back|front
+    PHYSICS: throw=(time, vx, vy) px/s (vy < 0 = up; (time, 0, 0) = just drop it) with real gravity, bounces and rolling:
+      ground=y of the floor (default: start y), bounce=.45 (0 = dead, .8 = rubber), spin=deg/s while tumbling. Each landing thuds."""
     times = ("t", "until")
 
-    def __init__(self, kind, x, y, t=None, until=None, s=1.0, fly=None, spin=0, rot=0, col=None, n=6, label=None, layer="front", pop_in=True):
+    def __init__(self, kind, x, y, t=None, until=None, s=1.0, fly=None, spin=0, rot=0, col=None, n=6, label=None, layer="front", pop_in=True,
+                 throw=None, ground=None, bounce=.45):
         self.kind, self.x, self.y, self.t, self.until, self.s, self.fly, self.spin, self.rot = kind, x, y, t, until, s, fly, spin, rot
         self.col, self.n, self.label, self.layer, self.pop_in = col, n, label, layer, pop_in
+        self.throw, self.ground, self.bounce = throw, ground, bounce
 
     def resolve(self, T, where):
         Ev.resolve(self, T, where)
@@ -966,6 +1118,11 @@ class prop(Ev):
             T.errors.append("%s: prop layer must be back or front" % where)
         self._pos = _track(T, where, self.x, self.y, self.fly)
         self._f0 = T(self.fly[0][0], where) if self.fly else None
+        self._B = None
+        if self.throw:
+            tt, vx, vy = self.throw
+            self._B = MO.Ballistic(T(tt, where), self.x, self.y, vx, vy, self.ground, self.bounce, spin=self.spin,
+                                   roll=self.kind in MO.ROUND, radius=26 * self.s)
 
     def _draw(self, cv, t):
         if self.t is not None and t < self.t:
@@ -975,6 +1132,9 @@ class prop(Ev):
         k = pop(t, self.t, .3) if (self.t is not None and self.pop_in) else 1
         x, y = self._pos(t)
         r = self.rot + (self.spin * max(0, t - self._f0) if self._f0 is not None else 0)
+        if self._B:
+            x, y, rb = self._B.pos(t)
+            r = self.rot + rb
         draw_prop(cv, self.kind, x, y, self.s * k, t, r, self.col, self.n, self.label)
 
     def back(self, cv, t):
@@ -987,6 +1147,10 @@ class prop(Ev):
         s = [(self.t, SX.pop_(700), .5)] if (self.t is not None and self.pop_in and self.t > .05) else []
         if self.fly:
             s.append((self._f0, SX.whoosh(.4, 2000), .45))
+        if self._B:
+            if self.throw[1] or self.throw[2]:
+                s.append((self._B.t0, SX.whoosh(.4, 2000), .4))
+            s += [(ti, SX.thud(200 + 40 * (self.kind in ("rock", "box")), .18), min(.8, v / 1400.0)) for ti, v in self._B.impacts if v > 160]
         return s
 
 
@@ -1072,3 +1236,6 @@ def _screen_line(cv, pts, w, col):
 
 def _screen_dot(cv, x, y, r, col):
     cv.d.ellipse([(x - r) * SS, (y - r) * SS, (x + r) * SS, (y + r) * SS], fill=col, outline=INK, width=int(3 * SS))
+
+
+from kit_desk import *   # noqa: E402,F401,F403  (laptop phone planner timer sign_card desk_lamp floaters)

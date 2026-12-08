@@ -34,9 +34,15 @@ class Progress:
                 pass
         d.update(job=self.job, pid=os.getpid(), started=self.t0, updated=time.time(), elapsed=round(time.time() - self.t0, 1))
         tmp = self.path + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            json.dump(d, f)
-        os.replace(tmp, self.path)
+        for _ in range(5):                       # Windows: the dashboard may hold the file for a moment
+            try:
+                with open(tmp, "w", encoding="utf-8") as f:
+                    json.dump(d, f)
+                os.replace(tmp, self.path)
+                return
+            except OSError:
+                time.sleep(0.05)
+        # still locked: skip this progress tick, never stop the render for it
 
     def update(self, phase, done, total, note=""):
         k = done / max(1, total)

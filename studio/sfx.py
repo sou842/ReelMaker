@@ -359,3 +359,36 @@ def match_strike():
     a[:len(b)] += b
     return a
 
+
+
+# ---------------------------------------------------------------- desk sounds
+def key_click(f=1900):
+    """one soft laptop key press"""
+    t = tt(.05)
+    return (lowpass(noise(.05), 5000) * np.exp(-t * 90) * .7 + np.sin(2 * np.pi * f * t) * np.exp(-t * 120) * .25) * .8
+
+
+def buzz(d=.38):
+    """phone vibrating on a desk"""
+    t = tt(d)
+    return np.sin(2 * np.pi * 150 * t) * (np.sin(2 * np.pi * 26 * t) > 0) * np.exp(-t * 3) * .8 + lowpass(noise(d), 1500) * .12 * np.exp(-t * 5)
+
+
+def notify(f=1180):
+    """two-note message ping"""
+    t = tt(.5)
+    a = np.sin(2 * np.pi * f * t) * np.exp(-t * 9)
+    b = np.sin(2 * np.pi * f * 1.5 * t) * np.exp(-np.maximum(t - .09, 0) * 9) * (t > .09)
+    return (a + b) * .4
+
+
+def click():
+    """lamp switch / button"""
+    t = tt(.08)
+    return (np.sin(2 * np.pi * 900 * t) * np.exp(-t * 90) + lowpass(noise(.08), 4000) * np.exp(-t * 70)) * .6
+
+
+def page(d=.3):
+    """paper rustle"""
+    t = tt(d)
+    return lowpass(noise(d), 5200) * np.exp(-t * 12) * (1 - np.exp(-t * 80)) * .5
